@@ -78,7 +78,7 @@ Nada aqui deve ser feito sem a pessoa pedir.
 
 1. **A versão 4.5 não passou por uma prova nova.** Os números que valem são os das provas: 6 de 10 (versão 1), 5 de 10 (versão 3) e 9 de 10 (versão 4.1). A 4.2 corrigiu o caso 8 depois, só com IA falsa: nunca dizer que ela acerta 10 de 10. A 4.3 mudou textos e ganhou o aviso de pedido não entregue, só para a pessoa. A 4.4 responde a um "ok, obrigado" sem repetir a resposta. A 4.5 fecha o caso com um "deu certo" claro, em qualquer assunto. A instrução do rascunho também não foi testada com a IA de verdade.
 2. **Exemplos do site:** os 6 estão gravados, com data de 01/01/2027. Gravar de novo só quando a pessoa pedir: `python site/gravar_exemplos.py`.
-3. **Site publicado e conferido em 01/01/2027:** as quatro telas, a contagem e a versão 4.5 funcionam no ar. A conferência não usou a IA de verdade.
+3. **Site publicado e conferido em 01/01/2027:** as quatro telas e a contagem funcionam no ar, com os arquivos da versão 4.5. O caminho de fechar e continuar um caso foi visto no ar só com respostas inventadas no navegador: o limite de mensagens do dia tinha acabado, e o servidor publicado ainda não respondeu a uma mensagem na 4.5.
 4. **Confirmar com a empresa** as perguntas da seção 5 do `PLANO.md`.
 
 O repositório Git começou em 01/01/2027. Não enviar nada para a internet sem a pessoa pedir.
