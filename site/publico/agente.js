@@ -15,6 +15,14 @@ function criar(tipo, classe, texto) {
   return e;
 }
 
+// Busca os dados no servidor. Desiste depois de 20 segundos e trata resposta de erro como falha.
+function buscar(endereco) {
+  return fetch(endereco, { signal: AbortSignal.timeout(20000) }).then((r) => {
+    if (!r.ok) throw new Error("erro " + r.status);
+    return r.json();
+  });
+}
+
 function fala(quem, texto) {
   const caixa = criar("div", "fala " + quem);
   caixa.append(criar("b", "", quem === "cliente" ? "Cliente" : "Agente"), criar("span", "", texto));
@@ -144,7 +152,8 @@ function abrirSozinho() {
   else if (gravado >= 0) abrirExemplo(gravado, false);
 }
 
-fetch("/exemplos.json").then((r) => r.json()).then((lista) => {
+buscar("/exemplos.json").then((lista) => {
+  $("recado-exemplos").textContent = "";
   exemplos = lista;
   lista.forEach((ex, i) => {
     const botao = criar("button", "", ex.titulo);
@@ -155,7 +164,10 @@ fetch("/exemplos.json").then((r) => r.json()).then((lista) => {
     $("exemplos").append(botao);
   });
   abrirSozinho();
-}).catch(() => { $("exemplos").textContent = "Não consegui carregar os exemplos. Recarregue a página."; });
+}).catch(() => {
+  $("recado-exemplos").className = "aviso-caso";
+  $("recado-exemplos").textContent = "Não consegui carregar os exemplos. Confira a internet e recarregue a página.";
+});
 
 // ---------- 2. Mensagem ao vivo ----------
 function novaConversa() {
@@ -228,14 +240,18 @@ async function enviar(evento) {
 $("formulario").addEventListener("submit", enviar);
 $("nova").addEventListener("click", () => { novaConversa(); $("mensagem").focus(); });
 
-fetch("/api/estado").then((r) => r.json()).then((e) => {
+buscar("/api/estado").then((e) => {
   avisoDoDia = e.aviso;
   $("recado").textContent = e.aviso;
   mostrarRestantes(e.mensagens_restantes);
   $("hoje").textContent = e.hoje;
+  $("pedidos").replaceChildren();
   for (const p of e.pedidos) {
     const tr = criar("tr");
     [p.numero, p.produto, p.status, p.prazo].forEach((c) => tr.append(criar("td", "", c)));
     $("pedidos").append(tr);
   }
-}).catch(() => { $("recado").textContent = "Não consegui falar com o servidor. Recarregue a página."; });
+}).catch(() => {
+  $("recado").textContent = "Não consegui falar com o servidor. Recarregue a página.";
+  $("pedidos").firstElementChild.firstElementChild.textContent = "Não consegui carregar os pedidos.";
+});

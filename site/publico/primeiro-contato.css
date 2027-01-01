@@ -319,3 +319,6 @@ mark { background: #ffd9c7; color: var(--texto); padding: 0 2px; border-radius: 
   table { font-size: 15px; }
   th, td { padding-right: 10px; }
 }
+
+/* Aviso de que os dados não carregaram: fica logo abaixo do topo da página. */
+.aviso-caso[role="status"] { margin-top: 20px; }

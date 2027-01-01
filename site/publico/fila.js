@@ -24,6 +24,14 @@ function botao(texto, classe, aoClicar) {
   return b;
 }
 
+// Busca os dados no servidor. Desiste depois de 20 segundos e trata resposta de erro como falha.
+function buscar(endereco) {
+  return fetch(endereco, { signal: AbortSignal.timeout(20000) }).then((r) => {
+    if (!r.ok) throw new Error("erro " + r.status);
+    return r.json();
+  });
+}
+
 // ---------- 1. A lista ----------
 function mostrarFila() {
   const d = dados;
@@ -273,8 +281,14 @@ function abrirPeloEndereco() {
   window.scrollTo(0, 0);
 }
 
-fetch("/api/fila").then((r) => r.json()).then((d) => {
+buscar("/api/fila").then((d) => {
   dados = d;
+  $("recado").textContent = "";
+  $("conteudo-fila").hidden = false;
   abrirPeloEndereco();
   window.addEventListener("hashchange", abrirPeloEndereco);
-}).catch(() => { $("recado").textContent = "Não consegui carregar a fila. Recarregue a página."; });
+}).catch(() => {
+  $("conteudo-fila").hidden = true;
+  $("recado").className = "aviso-caso";
+  $("recado").textContent = "Não consegui carregar os casos. Confira a internet e recarregue a página.";
+});

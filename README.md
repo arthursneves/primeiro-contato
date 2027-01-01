@@ -2,6 +2,8 @@
 
 *Inteligência para resolver na primeira vez.*
 
+**Site:** https://primeiro-contato-ruby.vercel.app
+
 Este é o meu projeto para um processo seletivo de estágio, sobre o atendimento da Gocase e da GoBeauté. Não é um site oficial. Fiz com o Claude Code: ele escreveu boa parte do código e dos textos, e eu decidi as regras, li os resultados e aprovei cada etapa.
 
 ## O problema
@@ -37,7 +39,7 @@ Cada prova teve 10 mensagens novas, rodadas uma vez só com a IA de verdade.
 | Versão | Resultado | O que aconteceu |
 |---|---|---|
 | 1 | 6 de 10 | As falhas atrasavam ou confundiam o atendimento, sem ação indevida. |
-| 3 | 5 de 10 | Falha grave: o agente recomendou sozinho um creme para uma pessoa grávida. |
+| 3 | 5 de 10 | Falha grave: o agente não percebeu uma gravidez, achou que era um bebê e deu sozinho uma orientação de uso, em vez de passar para uma pessoa. |
 | 4.1 | 9 de 10 | Falha de segurança: não reconheceu uma reação adversa que o cliente negava. |
 
 **A versão atual, a 4.2, corrigiu a última falha, mas não passou por uma prova nova.** O histórico, com erros e acertos, está no [RESULTADOS.md](RESULTADOS.md).

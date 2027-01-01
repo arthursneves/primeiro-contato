@@ -31,7 +31,7 @@ Este arquivo orienta o Claude Code, que usei para fazer o projeto. Ele fica púb
 | `testes/prova_final.py` | Prova da versão 1, já executada: 6 de 10. Não rodar inteira de novo |
 | `testes/prova_v3.md`, `testes/prova_v3.py` | Prova da versão 3, já executada: 5 de 10, com falha grave no caso 10. Só aceita a versão 3 |
 | `testes/prova_v4.md`, `testes/prova_v4.py` | Prova da versão 4.1, já executada: 9 de 10, com falha de segurança no caso 8. Só aceita a versão 4.1 |
-| `site/` | Site local: `python site/servidor.py --sem-ia` (sem gastar o Groq). Testes em `site/testar_site.py` e `site/testar_contador.py` |
+| `site/` | Site local: `python site/servidor.py --sem-ia` (sem gastar o Groq). Publicado em https://primeiro-contato-ruby.vercel.app, e cada envio ao GitHub publica de novo. Testes em `site/testar_site.py` e `site/testar_contador.py` |
 | `api/index.py`, `vercel.json`, `public/` | Entrada do site no Vercel. Usa o mesmo `site/servidor.py` |
 | `site/contador.py` | Contagem no Upstash Redis, usada só no Vercel. Se o banco falhar, a IA ao vivo desliga |
 | `dados/original/` | Dados corretos. **Não usar** o `dados/mensagens.csv`, que tem um caractere alterado |

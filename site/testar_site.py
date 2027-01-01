@@ -186,6 +186,15 @@ class Paginas(Base):
         # O termo das contas continua com minúscula, para não parecer o nome do projeto.
         self.assertIn("Primeiro contato de rastreio e atraso", self.pedir("/")[2])
 
+    def test_telas_avisam_enquanto_carregam(self):
+        # O aviso já vem na página, antes de o navegador buscar os dados. O resto fica escondido.
+        fila_html, agente_html = self.pedir("/fila")[2], self.pedir("/agente")[2]
+        self.assertIn("Carregando os casos...", fila_html)
+        self.assertIn('<div id="conteudo-fila" hidden>', fila_html)
+        self.assertIn("Carregando os exemplos...", agente_html)
+        self.assertIn("Não consegui carregar os casos", self.pedir("/fila.js")[2])
+        self.assertIn("Não consegui carregar os exemplos", self.pedir("/agente.js")[2])
+
     def test_menu_e_botao_do_painel(self):
         for caminho in ("/", "/fila", "/agente", "/como-foi-feito"):
             menu = re.search(r"<nav.*?</nav>", self.pedir(caminho)[2], re.S)[0]
