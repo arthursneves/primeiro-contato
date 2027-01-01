@@ -10,7 +10,7 @@ from . import pedidos, seguranca, textos
 from .ferramentas import DESCRICOES, DUVIDA, Atendimento
 from .modelo import ErroModelo, chamar_groq
 from .politica import (ABERTO, APROVACAO, ATRASO, ELOGIO, FALTA_DATA, FALTA_PEDIDO, FALTA_QUAL, NOME_NIVEL, PAGAMENTO, RESOLVIDO,
-                       SOZINHO, cliente_confirmou, datas_escritas, numeros_citados, outros_assuntos, validar_acao)
+                       SOZINHO, cliente_confirmou, data_de_recebimento, datas_escritas, numeros_citados, outros_assuntos, validar_acao)
 
 MAX_PASSOS = 6       # no máximo 6 chamadas ao modelo por mensagem
 MAX_LETRAS = 2000    # corta mensagens enormes
@@ -78,6 +78,9 @@ def escrever_pergunta(ficha, falta):
         return textos.nao_encontrado(ficha.nao_encontrados[-1])
     if falta == FALTA_QUAL:
         return f"Você citou os pedidos {' e '.join(ficha.citados_por_ultimo())}. " + PERGUNTAS[falta]
+    recebido = data_de_recebimento(ficha.mensagens, pedido_unico(ficha), ficha.respostas_data) if falta == FALTA_DATA else None
+    if recebido and recebido > pedidos.HOJE:
+        return textos.data_no_futuro(recebido)
     if falta == FALTA_DATA and datas_escritas(ficha.mensagem):
         return textos.DATA_COM_DUVIDA
     return PERGUNTAS[falta]
@@ -194,7 +197,9 @@ def montar_resposta(ficha, texto_modelo):
     if perguntas and not ficha.ja_perguntou:
         unico = pedido_unico(ficha)
         numero = ficha.pedido_em_questao() if unico else ""
-        entendi = [textos.reconhecer(c, ficha.mensagem, numero, unico["produto"] if unico else "") for c in reconhecidos]
+        # Muda só a palavra "devolver" ou "cancelar".
+        entregue = bool(unico) and unico["status"] == "entregue" and not textos.diz_que_nao_chegou(ficha.mensagem)
+        entendi = [textos.reconhecer(c, ficha.mensagem, numero, unico["produto"] if unico else "", entregue) for c in reconhecidos]
         perguntas[0] = entendi + perguntas[0]
 
     if not any(blocos) and not perguntas:

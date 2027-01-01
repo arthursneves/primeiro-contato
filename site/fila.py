@@ -31,6 +31,7 @@ NO_BOTAO = {
     "Produzir uma peça nova": "peça nova",
     "Analisar troca ou devolução": "análise de troca ou devolução",
     "Cancelar o pedido": "cancelamento",
+    "Devolver o pedido": "devolução",  # arrependimento de pedido já entregue
     "Alterar o pedido": "alteração do pedido",
     "Enviar ao financeiro para análise": "envio ao financeiro",
     "Analisar cupom, frete ou cashback": "análise de cupom, frete ou cashback",

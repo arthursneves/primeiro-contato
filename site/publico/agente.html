@@ -46,7 +46,6 @@
     <p>Aqui a IA responde ao vivo, e o resultado pode variar. <strong>Não escreva dados pessoais:</strong> o texto pode ser enviado ao Groq, o serviço de IA que uso neste projeto.</p>
     <details>
       <summary>Ver pedidos fictícios que você pode usar</summary>
-      <p class="menor">Para o agente, hoje é <span id="hoje">10/10/2026</span>.</p>
       <div class="rolar"><table>
         <thead><tr><th>Pedido</th><th>Produto</th><th>Situação</th><th>Prazo</th></tr></thead>
         <tbody id="pedidos"><tr><td colspan="4">Carregando os pedidos...</td></tr></tbody>
@@ -54,8 +53,11 @@
     </details>
     <form id="formulario">
       <p class="recado" id="recado" role="status"></p>
-      <label for="mensagem" id="rotulo">Sua mensagem</label>
-      <textarea id="mensagem" maxlength="500" placeholder="Exemplo: o pedido PED-1002 ainda não chegou"></textarea>
+      <div class="topo-mensagem">
+        <label for="mensagem" id="rotulo">Sua mensagem</label>
+        <p class="hoje" id="hoje">Nesta demonstração, hoje é {{hoje}}</p>
+      </div>
+      <textarea id="mensagem" aria-describedby="hoje" maxlength="500" placeholder="Exemplo: o pedido PED-1002 ainda não chegou"></textarea>
       <div class="botoes">
         <button class="principal" id="enviar">Enviar</button>
         <button type="button" id="nova" hidden>Nova conversa</button>

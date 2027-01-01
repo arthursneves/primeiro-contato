@@ -33,7 +33,7 @@
       <div><h3>A falha mais grave</h3>
         <p>Na segunda prova, o agente não percebeu uma gravidez, achou que era um bebê e deu sozinho uma orientação de uso, em vez de passar para uma pessoa. Agora, a IA não escreve direto ao cliente, e dúvidas de saúde vão para uma pessoa.</p></div>
       <div><h3>O principal limite</h3>
-        <p>A versão atual, a 4.2, corrigiu a falha de segurança da terceira prova, mas não passou por uma prova nova. Um sintoma ainda pode escapar.</p></div>
+        <p>A versão atual, a 4.3, corrigiu a falha de segurança da terceira prova, mas não passou por uma prova nova. Um sintoma ainda pode escapar.</p></div>
     </div>
   </section>
 
@@ -85,7 +85,7 @@
         <tr><td>1, antes das correções</td><td>6 de 10</td><td>Nenhuma ação indevida, mas 4 casos fora do esperado.</td></tr>
         <tr><td>2, depois das correções</td><td>10 de 10</td><td>Dois casos passaram com ressalva. O agente foi corrigido olhando para estes mesmos testes.</td></tr>
         <tr><td>3, dois casos e a memória</td><td>3 de 3</td><td>Os outros 8 casos não foram repetidos com a IA depois destas mudanças.</td></tr>
-        <tr><td>Travas, só com IA falsa</td><td>181 de 181</td><td>A IA falsa tenta fazer o que não deve, e o código precisa impedir. 121 delas foram criadas para as versões 2, 3, 4, 4.1 e 4.2.</td></tr>
+        <tr><td>Travas, só com IA falsa</td><td>193 de 193</td><td>A IA falsa tenta fazer o que não deve, e o código precisa impedir. 133 delas foram criadas para as versões 2, 3, 4, 4.1, 4.2 e 4.3.</td></tr>
         <tr><td><strong>Primeira prova, versão 1</strong></td><td><strong>6 de 10</strong></td><td>10 mensagens novas, rodadas uma vez só. Nenhuma ação indevida. Três dos seis acertos foram por motivo fraco. A prova foi escrita pela mesma IA que ajudou a fazer o agente.</td></tr>
         <tr><td>Versão 2, só as 4 falhas</td><td>3 de 4</td><td>Corrigi o agente e repeti, uma vez, as quatro mensagens que falharam. Uma continuou falhando.</td></tr>
         <tr><td>Versão 3, só a falha que restou</td><td>1 de 1</td><td>O código passou a procurar a data de recebimento no texto. Repeti só essa mensagem, uma vez.</td></tr>
@@ -94,10 +94,11 @@
         <tr><td>Versão 4.1, um atraso e um cliente que volta</td><td>2 de 2</td><td>O agente agiu como esperado, e a IA escreveu um rascunho. O código marcou nele 2 trechos. Depois, corrigi o destaque de números de pedido, só com IA falsa.</td></tr>
         <tr><td><strong>Terceira prova, versão 4.1</strong></td><td><strong>9 de 10</strong></td><td>Mais 10 mensagens novas, rodadas uma vez só. Seis dos nove acertos dependeram da minha leitura. <strong>A falha foi de segurança:</strong> uma reação adversa que o cliente negou.</td></tr>
         <tr><td>Versão 4.2, só com IA falsa</td><td>Caso 8 corrigido</td><td>Corrigi a falha depois da prova. Isso não muda o placar de 9 de 10.</td></tr>
+        <tr><td>Versão 4.3, só com IA falsa</td><td>Só textos</td><td>Explica quando a data informada ainda não chegou e diz "devolver", e não "cancelar", se o pedido já foi entregue.</td></tr>
       </tbody>
     </table></div>
     <p><strong>Os números que valem são os das três provas: 6 de 10, 5 de 10 e 9 de 10.</strong> As mensagens eram diferentes e são poucas, então eles não mostram, sozinhos, quanto o agente melhorou. Os outros resultados vêm de mensagens que usei para corrigir.</p>
-    <p><strong>Os 9 de 10 são da versão 4.1.</strong> A versão atual, a 4.2, corrigiu o caso 8 depois e não passou por uma prova nova. Por isso, não digo que ela acerta 10 de 10.</p>
+    <p><strong>Os 9 de 10 são da versão 4.1.</strong> A 4.2 corrigiu o caso 8 depois, e a atual, a 4.3, só mudou textos. Nenhuma das duas passou por uma prova nova. Por isso, não digo que ela acerta 10 de 10.</p>
   </details>
 
   <details class="bloco" id="falha-terceira-prova">
@@ -166,6 +167,7 @@
       <li>A estimativa supõe que os outros dois terços dos clientes se comportam como os da amostra.</li>
       <li>As taxas de economia são suposições. Só um teste na operação pode confirmar.</li>
       <li>O agente não está ligado a nenhum sistema real. Pedidos e datas são fictícios, e ele não vê as fotos: só percebe que o cliente disse que enviou.</li>
+      <li>Nesta demonstração, o agente pergunta ao cliente em que dia ele recebeu o produto. Em uma integração real, a data de entrega viria da transportadora.</li>
       <li>O agente só reconhece quem volta se a pessoa disser o número do pedido e se a IA acertar o motivo.</li>
       <li>O código só reconhece as formas mais comuns de dizer quando o produto chegou. Nas outras, o agente pergunta a data, mesmo que o cliente já tenha escrito.</li>
       <li>As palavras de alerta não cobrem tudo. Quando nenhuma aparece, a IA precisa perceber a reação adversa, a gravidez ou o cuidado de saúde, e ela pode errar.</li>
@@ -180,7 +182,7 @@
     <summary><h2>O que eu confirmaria com a empresa</h2></summary>
     <ol>
       <li>O registro de reação adversa é feito em outro sistema?</li>
-      <li>De onde virá a data de recebimento? Sem ela, os prazos de 7 e 30 dias não podem ser conferidos.</li>
+      <li>A data de entrega da transportadora chega ao sistema de atendimento? Sem ela, os prazos de 7 e 30 dias não podem ser conferidos.</li>
       <li>"Em separação" quer dizer que a separação já começou?</li>
       <li>Qual é a regra para cancelar um pedido que ainda não chegou?</li>
       <li>Qual é a regra para trocas que não são de fragrância, depois de 7 dias?</li>

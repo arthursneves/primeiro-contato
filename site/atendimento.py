@@ -137,6 +137,11 @@ def responder(corpo, visitante, chamar=groq_do_site):
     return 200, tela
 
 
+def hoje():
+    """O "hoje" fictício do agente, para as telas. Fica só em agente/pedidos.py."""
+    return pedidos.HOJE.strftime("%d/%m/%Y")
+
+
 def estado(visitante, ia_ligada):
     """O que a tela do agente precisa saber ao abrir."""
     try:
@@ -153,7 +158,6 @@ def estado(visitante, ia_ligada):
     return {
         "aviso": aviso,
         "mensagens_restantes": situacao["mensagens_restantes"],
-        "hoje": pedidos.HOJE.strftime("%d/%m/%Y"),
         "pedidos": [{"numero": n, "produto": p["produto"], "status": p["status"],
                      "prazo": p["prazo_entrega"].strftime("%d/%m/%Y")} for n, p in pedidos.PEDIDOS.items()],
     }

@@ -1190,3 +1190,59 @@ Estes códigos (início do SHA-256) substituem os da versão 4.1. `prova_v4.py` 
 | `testes/prova_v3.md` | `B2C57F723CC6CE2A` |
 | `testes/prova_v4.md` | `957E93D0A97FD3EB` |
 | `testes/prova_v4_resultado.txt` | `BD44BA5FCD5DAC06` |
+
+## Versão 4.3, em 01/01/2027
+
+Só textos. **Os placares das provas não mudam, e a versão 4.3 não passou por uma prova nova.**
+
+### O que mudou
+
+- **Data no futuro:** se a data de recebimento ainda não chegou, o agente explica: "Nesta demonstração, hoje é 10/10/2026, então 15/10/2026 ainda não chegou. Em que dia você recebeu o produto?" Antes, dizia só que não queria se confundir. As duas datas vêm do código, e a data no futuro continua sem valer.
+- **Devolução:** em arrependimento de pedido já entregue, o agente diz "devolver", e a ação se chama "Devolver o pedido". Pedido que não chegou continua "cancelar". Se o sistema diz "entregue", mas o cliente escreve que não chegou, a pergunta também diz "cancelar".
+- **O que a pessoa confere na devolução:** passou a ser "data de recebimento e prazo de 7 dias". Antes, aparecia um aviso que só vale para pedido que ainda não chegou.
+- Arquivos mudados no agente: `textos.py`, `agente.py` e `ferramentas.py`. As regras, as travas e a instrução da IA não mudaram.
+- No site: a data de "hoje" fica sempre visível junto ao campo de mensagem, o botão da Fila diz "Aprovar devolução", e "Como foi feito" diz que, em uma integração real, a data de entrega viria da transportadora.
+
+### Testes com IA falsa
+
+**193 de 193:** as 181 anteriores, sem nenhuma mudança, e 12 novas em `testar_versao43.py`. Site: 50 de 50. Contador: 17 de 17. O Groq não foi usado.
+
+Também comparei a versão 4.2 com a 4.3 em 1.008 conversas inventadas, montadas por combinação de assunto, pedido e data. Nível, perguntas, ações, encaminhamento e travas foram iguais em todas. Só mudaram os textos descritos acima, em 79 respostas.
+
+### Limites
+
+- A versão 4.3 não rodou com a IA de verdade.
+- Data sem ano é lida como 2026. Por isso, a frase mostra o ano.
+- O código só reconhece as formas mais comuns de dizer que o pedido não chegou.
+
+## Versão 4.3 congelada em 01/01/2027
+
+Estes códigos (início do SHA-256) substituem os da versão 4.2. `prova_v4.py` só aceita a versão 4.1, e `prova_v3.py`, a versão 3.
+
+| Arquivo | Código |
+|---|---|
+| `agente/__init__.py` | `5B65445E158E0CFA` |
+| `agente/agente.py` | `5A8BF03485E54EDB` |
+| `agente/ferramentas.py` | `688B1C55DF84BBF0` |
+| `agente/modelo.py` | `A1C2D9F64BE9C775` |
+| `agente/pedidos.py` | `A0F734A8FB83EC5A` |
+| `agente/politica.py` | `490B34CEF9576A41` |
+| `agente/rascunho.py` | `EDD3B429895E6218` |
+| `agente/seguranca.py` | `33E7324AE4D99CE1` |
+| `agente/textos.py` | `652F5D7194FCA170` |
+| `testes/prova_final.py` | `E86748DE5EA59432` |
+| `testes/prova_v3.py` | `0C3C2CF78CBE3D97` |
+| `testes/prova_v4.py` | `5EF7E602B2C3DEEA` |
+| `testes/rodar_testes.py` | `50045AA0B0836D39` |
+| `testes/testar_historico.py` | `E664565BE3636784` |
+| `testes/testar_memoria.py` | `B75F62AB0FF88EE4` |
+| `testes/testar_travas.py` | `BDDC0F738BFD934B` |
+| `testes/testar_versao2.py` | `76858671134D9064` |
+| `testes/testar_versao3.py` | `1FAE082050B2C050` |
+| `testes/testar_versao4.py` | `C2180ACD426D3D39` |
+| `testes/testar_versao41.py` | `E51764C929E63DF2` |
+| `testes/testar_versao42.py` | `F9B81A5715933934` |
+| `testes/testar_versao43.py` | `BA17EFC4AE1D8128` |
+| `testes/prova_v3.md` | `B2C57F723CC6CE2A` |
+| `testes/prova_v4.md` | `957E93D0A97FD3EB` |
+| `testes/prova_v4_resultado.txt` | `BD44BA5FCD5DAC06` |

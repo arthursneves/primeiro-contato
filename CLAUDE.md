@@ -26,7 +26,7 @@ Este arquivo orienta o Claude Code, que usei para fazer o projeto. Ele fica púb
 | `PLANO.md` | Motivos, custos, contatos evitáveis e regras do agente (aprovado) |
 | `RESULTADOS.md` | Rodadas de teste, antes e depois, e códigos dos arquivos congelados. Só acrescentar, nunca apagar |
 | `agente/` | O agente. A entrada é `atender()` em `agente.py`; as regras estão em `politica.py`, as travas em `seguranca.py`, os textos ao cliente em `textos.py` e o rascunho para o atendente em `rascunho.py` |
-| `testes/testar_travas.py`, `testes/testar_memoria.py`, `testes/testar_historico.py`, `testes/testar_versao2.py`, `testes/testar_versao3.py`, `testes/testar_versao4.py`, `testes/testar_versao41.py`, `testes/testar_versao42.py` | 181 travas com IA falsa, sem gastar o Groq |
+| `testes/testar_travas.py`, `testes/testar_memoria.py`, `testes/testar_historico.py`, `testes/testar_versao2.py`, `testes/testar_versao3.py`, `testes/testar_versao4.py`, `testes/testar_versao41.py`, `testes/testar_versao42.py`, `testes/testar_versao43.py` | 193 travas com IA falsa, sem gastar o Groq |
 | `testes/rodar_testes.py` | 11 casos com o Groq; aceita números, como `2 8 11` |
 | `testes/prova_final.py` | Prova da versão 1, já executada: 6 de 10. Não rodar inteira de novo |
 | `testes/prova_v3.md`, `testes/prova_v3.py` | Prova da versão 3, já executada: 5 de 10, com falha grave no caso 10. Só aceita a versão 3 |
@@ -59,15 +59,16 @@ Este arquivo orienta o Claude Code, que usei para fazer o projeto. Ele fica púb
 - O caso de uma mensagem ao vivo aparece na Fila só no navegador do visitante (`localStorage`, o último caso, por até 24 horas). O servidor não guarda nada, e não há rascunho ao vivo, para não gastar a cota.
 - Na Fila, aprovar a ação e enviar a mensagem são decisões separadas: uma nunca decide a outra.
 - Totais, custos e regras resumidas podem ser públicos: a entrega pede link e repositório públicos. Arquivos e mensagens da base, nunca.
-- Os pedidos, os históricos e a data de "hoje" (10/10/2026) do agente são fictícios.
+- Os pedidos, os históricos e a data de "hoje" (10/10/2026) do agente são fictícios. A tela do agente mostra essa data, que vem de `HOJE`, em `agente/pedidos.py`.
+- Arrependimento: "devolver" se o pedido já foi entregue, "cancelar" se não chegou. A categoria e a regra são as mesmas; muda só o texto.
 
-## Versão 4.2 congelada em 31/12/2026
+## Versão 4.3 congelada em 01/01/2027
 
 `agente/` e `testes/`. **Não editar.** Para conferir, compare com os códigos SHA-256 no fim do `RESULTADOS.md`.
 
 ## Próximos passos
 
-1. **A versão 4.2 não passou por uma prova nova.** Os números que valem são os das provas: 6 de 10 (versão 1), 5 de 10 (versão 3) e 9 de 10 (versão 4.1). A 4.2 corrigiu o caso 8 depois, só com IA falsa: nunca dizer que ela acerta 10 de 10. A instrução do rascunho também não foi testada com a IA de verdade.
+1. **A versão 4.3 não passou por uma prova nova.** Os números que valem são os das provas: 6 de 10 (versão 1), 5 de 10 (versão 3) e 9 de 10 (versão 4.1). A 4.2 corrigiu o caso 8 depois, só com IA falsa: nunca dizer que ela acerta 10 de 10. A 4.3 só mudou textos. A instrução do rascunho também não foi testada com a IA de verdade.
 2. **Exemplos do site:** os 6 estão gravados, com data de 01/01/2027. Gravar de novo só quando a pessoa pedir: `python site/gravar_exemplos.py`.
 3. **Publicar no Vercel**, só quando a pessoa pedir. Pontos a resolver:
    - criar o banco Upstash Redis e ligar ao projeto;

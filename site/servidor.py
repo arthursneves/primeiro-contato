@@ -97,7 +97,10 @@ class handler(BaseHTTPRequestHandler):
             return self.enviar(200, fila.montar_fila(json.loads(gravacoes)))
         if caminho in ARQUIVOS:
             nome, tipo = ARQUIVOS[caminho]
-            return self.enviar(200, (AQUI / "publico" / nome).read_bytes(), tipo)
+            conteudo = (AQUI / "publico" / nome).read_bytes()
+            if tipo == "text/html":  # a data entra aqui para aparecer mesmo se o resto da tela falhar
+                conteudo = conteudo.replace(b"{{hoje}}", atendimento.hoje().encode("utf-8"))
+            return self.enviar(200, conteudo, tipo)
         self.enviar(404, "Página não encontrada.".encode("utf-8"), "text/plain")
 
     def do_POST(self):

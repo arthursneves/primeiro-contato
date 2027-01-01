@@ -281,7 +281,6 @@ buscar("/api/estado").then((e) => {
   avisoDoDia = e.aviso;
   $("recado").textContent = e.aviso;
   mostrarRestantes(e.mensagens_restantes);
-  $("hoje").textContent = e.hoje;
   $("pedidos").replaceChildren();
   for (const p of e.pedidos) {
     const tr = criar("tr");

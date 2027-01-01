@@ -50,6 +50,12 @@ PERGUNTAS = {
 DATA_COM_DUVIDA = "Vi uma data na sua mensagem, mas não quero me confundir. Em que dia você recebeu o produto?"
 
 
+def data_no_futuro(data):
+    """O visitante não tem como saber que o "hoje" do agente é fixo. A data vem de pedidos.py."""
+    return (f"Nesta demonstração, hoje é {HOJE.strftime('%d/%m/%Y')}, então {data.strftime('%d/%m/%Y')} ainda não chegou. "
+            "Em que dia você recebeu o produto?")
+
+
 def nao_encontrado(numero):
     return (f"Não encontrei o pedido {numero}. Pode ter sido só um número trocado. "
             "Você pode conferir e me enviar de novo?")
@@ -133,8 +139,24 @@ def beneficio(texto):
     return achados[0] if len(achados) == 1 else "esse benefício"
 
 
+# ---------- Arrependimento: "devolver" se o pedido já chegou, "cancelar" se não chegou ----------
+ARREPENDIMENTO = "Cancelamento ou arrependimento"
+
+
+def nome_da_acao(categoria, acao, conferir, entregue):
+    """Muda só as palavras que a equipe lê. A regra, o nível e as conferências continuam em politica.py."""
+    if categoria == ARREPENDIMENTO and entregue:
+        return "Devolver o pedido", "data de recebimento e prazo de 7 dias"
+    return acao, conferir
+
+
+def diz_que_nao_chegou(texto):
+    """O cliente escreveu que o pedido não chegou? Então não falamos em devolver, mesmo que o sistema diga "entregue"."""
+    return bool(re.search(r"\b(?:nao|nunca|nem) (?:(?:me|foi|foram|ainda|o|a) ){0,2}(?:cheg|receb|entreg)", simplificar(texto)))
+
+
 # ---------- Reconhecer o problema e contar o que foi feito ----------
-def reconhecer(categoria, texto, numero="", produto=""):
+def reconhecer(categoria, texto, numero="", produto="", entregue=False):
     """A primeira frase: mostra que entendemos o problema. Vazia quando não há o que reconhecer."""
     pedido = f" o pedido {numero}" if numero else ""
     nome = f" o produto {produto}" if produto else ""
@@ -146,7 +168,7 @@ def reconhecer(categoria, texto, numero="", produto=""):
         "Item ou brinde faltando": "Poxa, sinto muito que tenha faltado algo no seu pedido.",
         "Erro de personalização": "Sinto muito que a personalização tenha vindo errada.",
         "Insatisfação, troca ou devolução": f"Entendi que você quer trocar ou devolver{nome or ' o produto'}.",
-        "Cancelamento ou arrependimento": f"Entendi que você quer cancelar{pedido or ' o pedido'}.",
+        ARREPENDIMENTO: f"Entendi que você quer {'devolver' if entregue else 'cancelar'}{pedido or ' o pedido'}.",
         "Alteração do pedido": f"Entendi que você quer mudar{pedido or ' o pedido'}.",
         "Pagamento ou cobrança": "Entendo a preocupação com essa cobrança.",
         "Cupom, frete ou cashback": f"Entendi o problema com {beneficio(texto)}.",
@@ -176,13 +198,14 @@ def acao_registrada(categoria, feita, texto, numero="", produto="", entregue=Fal
             "Erro de personalização": [passei, "Uma pessoa vai analisar se uma peça nova pode ser feita."],
             "Insatisfação, troca ou devolução": ["Já passei seu pedido para a equipe.",
                                                 "Uma pessoa vai conferir as regras antes de decidir."],
-            "Cancelamento ou arrependimento": ["Já passei isso para a equipe.",
-                                               "Uma pessoa precisa confirmar, então ele ainda não foi cancelado."],
+            ARREPENDIMENTO: ["Já passei isso para a equipe.",
+                             "Uma pessoa precisa confirmar a devolução, então nada mudou ainda." if entregue else
+                             "Uma pessoa precisa confirmar, então ele ainda não foi cancelado."],
             "Alteração do pedido": ["Já passei isso para a equipe.", "Uma pessoa precisa confirmar, então nada mudou ainda."],
             "Cupom, frete ou cashback": ["Já passei para a equipe conferir.",
                                          "Ainda não consigo dizer qual será a resposta."],
         }.get(categoria, [])
-    return [reconhecer(categoria, texto, numero, produto)] + resto if resto else []
+    return [reconhecer(categoria, texto, numero, produto, entregue)] + resto if resto else []
 
 
 def juntar(blocos):

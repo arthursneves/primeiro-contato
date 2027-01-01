@@ -294,8 +294,9 @@ class Atendimento:
         if not precisa_pedido and not (numero and self.cliente_ligou_ao_pedido(numero)):
             numero = ""
         if not any(a["categoria"] == categoria and a["pedido"] == numero for a in self.acoes):
-            self.acoes.append({"categoria": categoria, "acao": POLITICA[categoria]["acao"],
-                               "pedido": numero, "conferir": POLITICA[categoria]["conferir"], "status": ""})
+            entregue = self.pedidos.get(numero, {}).get("status") == "entregue"
+            nome, conferir = textos.nome_da_acao(categoria, POLITICA[categoria]["acao"], POLITICA[categoria]["conferir"], entregue)
+            self.acoes.append({"categoria": categoria, "acao": nome, "pedido": numero, "conferir": conferir, "status": ""})
         if categoria == ATRASO:  # o chamado de atraso substitui o rastreio do mesmo pedido
             self.acoes = [a for a in self.acoes if a.get("anterior") or a["categoria"] != "Rastreio" or a["pedido"] != numero]
         self.classificou = True

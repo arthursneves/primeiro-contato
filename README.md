@@ -42,7 +42,7 @@ Cada prova teve 10 mensagens novas, rodadas uma vez só com a IA de verdade.
 | 3 | 5 de 10 | Falha grave: o agente não percebeu uma gravidez, achou que era um bebê e deu sozinho uma orientação de uso, em vez de passar para uma pessoa. |
 | 4.1 | 9 de 10 | Falha de segurança: não reconheceu uma reação adversa que o cliente negava. |
 
-**A versão atual, a 4.2, corrigiu a última falha, mas não passou por uma prova nova.** O histórico, com erros e acertos, está no [RESULTADOS.md](RESULTADOS.md).
+**A versão 4.2 corrigiu a última falha, e a atual, a 4.3, só mudou textos. Nenhuma das duas passou por uma prova nova.** O histórico, com erros e acertos, está no [RESULTADOS.md](RESULTADOS.md).
 
 ## Como rodar
 
@@ -61,7 +61,7 @@ python site/testar_site.py
 python site/testar_contador.py
 ```
 
-As 181 travas do agente estão nos arquivos `testes/testar_*.py`, e cada um roda do mesmo jeito.
+As 193 travas do agente estão nos arquivos `testes/testar_*.py`, e cada um roda do mesmo jeito.
 
 No site publicado, há um limite por dia: 6 mensagens por visitante e 80 chamadas à IA no total. Se a contagem falhar, a IA ao vivo desliga e os exemplos gravados continuam.
 
@@ -75,6 +75,6 @@ No site publicado, há um limite por dia: 6 mensagens por visitante e 80 chamada
 
 ## Próximos passos
 
-1. Fazer uma prova nova, com mensagens que ninguém usou para corrigir a versão 4.2.
+1. Fazer uma prova nova, com mensagens que ninguém usou para corrigir o agente.
 2. Confirmar com a empresa as dúvidas da seção 5 do [PLANO.md](PLANO.md), como o registro de reação adversa e a data de recebimento.
 3. Testar as taxas de redução com um grupo pequeno de clientes, antes de prometer economia.

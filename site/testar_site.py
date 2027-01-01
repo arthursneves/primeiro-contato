@@ -195,6 +195,20 @@ class Paginas(Base):
         self.assertIn("Não consegui carregar os casos", self.pedir("/fila.js")[2])
         self.assertIn("Não consegui carregar os exemplos", self.pedir("/agente.js")[2])
 
+    def test_data_de_hoje_sempre_visivel_e_vinda_do_codigo(self):
+        arquivo = (AQUI / "publico" / "agente.html").read_text(encoding="utf-8")
+        self.assertNotIn("10/10/2026", arquivo)  # nada escrito à mão
+        formulario = re.search(r"<form.*?</form>", self.pedir("/agente")[2], re.S)[0]  # fora do quadro que abre e fecha
+        self.assertIn(f"Nesta demonstração, hoje é {atendimento.pedidos.HOJE.strftime('%d/%m/%Y')}</p>", formulario)
+        original = atendimento.pedidos.HOJE
+        try:
+            atendimento.pedidos.HOJE = original.replace(year=2030)
+            self.assertIn("hoje é 10/10/2030", self.pedir("/agente")[2])
+        finally:
+            atendimento.pedidos.HOJE = original
+        for caminho in ("/", "/fila", "/agente", "/como-foi-feito"):
+            self.assertNotIn("{{", self.pedir(caminho)[2])
+
     def test_menu_e_botao_do_painel(self):
         for caminho in ("/", "/fila", "/agente", "/como-foi-feito"):
             menu = re.search(r"<nav.*?</nav>", self.pedir(caminho)[2], re.S)[0]
@@ -269,6 +283,17 @@ class AoVivo(Base):
         self.assertIsNone(e["caso"]["rascunho"])    # ao vivo não há chamada a mais
         self.assertIn("não gastar a cota", e["caso"]["sem_rascunho"])
         self.assertEqual(atendimento.limites.chamadas, r["chamadas_ao_modelo"])
+
+    def arrependimento(self, mensagem, numero):
+        categoria = "Cancelamento ou arrependimento"
+        return self.equipe(mensagem, usar("consultar_politica", categorias=[categoria], entendimento="x"),
+                           usar("registrar_acao", categoria=categoria, numero_pedido=numero, motivo="x"), {"content": "ok"})[0]["caso"]
+
+    def test_arrependimento_de_pedido_entregue_e_devolucao(self):
+        caso = self.arrependimento("Me arrependi do PED-1003. Recebi em 08/10", "PED-1003")
+        self.assertEqual((caso["aprovar"], caso["acoes"]), ("devolução", ["Devolver o pedido (PED-1003)"]))
+        caso = self.arrependimento("Me arrependi, quero cancelar o PED-1004", "PED-1004")
+        self.assertEqual((caso["aprovar"], caso["acoes"]), ("cancelamento", ["Cancelar o pedido (PED-1004)"]))
 
     def test_reacao_adversa_nao_tem_botao_de_aprovar(self):
         e, _ = self.equipe("O creme do PED-1001 me deu coceira")
@@ -377,8 +402,9 @@ class Fila(unittest.TestCase):
         casos = {c["id"]: c["aprovar"] for c in fila.montar_fila(seis_gravados())["fila"]}
         self.assertEqual((casos["avaria"], casos["tentativa-de-enganar"]), ("reenvio", "cancelamento"))
         self.assertEqual((casos["cliente-que-volta"], casos["reacao-adversa"]), ("reenvio", ""))
-        # Toda ação que existe nas regras precisa ter um nome para o botão.
-        self.assertEqual({r["acao"] for r in atendimento.POLITICA.values() if r["acao"]}, set(fila.NO_BOTAO))
+        # Toda ação que existe nas regras precisa ter um nome para o botão. "Devolver" é o nome de
+        # "Cancelar" quando o pedido já chegou.
+        self.assertEqual({r["acao"] for r in atendimento.POLITICA.values() if r["acao"]} | {"Devolver o pedido"}, set(fila.NO_BOTAO))
 
     def test_botao_com_duas_acoes_mostra_so_as_que_esperam(self):
         acoes = [{"acao": "Reenviar o produto", "status": "aguardando aprovação"},
@@ -455,6 +481,10 @@ class Conteudo(unittest.TestCase):
             self.assertIn(nota, resumo)
         for secao in ("ressalvas", "falha-terceira-prova", "falha-grave", "prova"):  # os links continuam valendo
             self.assertIn(f'<details class="bloco" id="{secao}">', pagina)
+
+    def test_diz_de_onde_viria_a_data_de_entrega(self):
+        pagina = (AQUI / "publico" / "como-foi-feito.html").read_text(encoding="utf-8")
+        self.assertIn("Em uma integração real, a data de entrega viria da transportadora.", pagina)
 
     def test_numeros_iguais_aos_do_plano(self):
         plano = (AQUI.parent / "PLANO.md").read_text(encoding="utf-8")
