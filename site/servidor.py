@@ -122,6 +122,11 @@ class handler(BaseHTTPRequestHandler):
         except Exception as erro:  # o visitante não vê detalhes internos
             print("erro no atendimento:", type(erro).__name__)
             codigo, resposta = 500, {"aviso": "Algo deu errado no servidor. Tente de novo."}
+        if codigo == 200:
+            try:
+                resposta["equipe"] = fila.para_a_equipe(resposta)
+            except Exception as erro:  # é só um complemento: sem ele, a resposta sai como sempre
+                print("erro ao montar o caso ao vivo:", type(erro).__name__)
         self.enviar(codigo, resposta)
 
     def log_message(self, formato, *partes):

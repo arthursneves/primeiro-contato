@@ -124,6 +124,42 @@ function limpar(selo, classe) {
   $("conversa").replaceChildren();
 }
 
+// ---------- O que acontece agora ----------
+// Junta o que o agente viu em todas as mensagens desta conversa e guarda só neste navegador.
+// A tela da Fila lê daqui. Nada vai para o servidor.
+const CHAVE_DO_CASO = "primeiro-contato:caso-ao-vivo";
+
+function guardarCaso(caso) {
+  const juntos = {};
+  for (const campo of ["alertas", "entendeu", "consultou", "travas"]) {
+    const vistos = new Map(turnos.filter((r) => r.equipe).flatMap((r) => r.equipe.dos_passos[campo]).map((x) => [JSON.stringify(x), x]));
+    juntos[campo] = [...vistos.values()];
+  }
+  localStorage.setItem(CHAVE_DO_CASO, JSON.stringify({ ...caso, ...juntos, ao_vivo: true, guardado_em: Date.now() }));
+}
+
+// Se algo falhar aqui, a conversa continua como estava, só sem este quadro ou sem o botão.
+function mostrarAgora(r) {
+  try {
+    document.querySelector(".agora")?.remove();  // só vale o quadro da última mensagem
+    const e = r.equipe;
+    if (!e) return;
+    if (e.lugar === "resolvido") localStorage.removeItem(CHAVE_DO_CASO);
+    if (!e.agora) return;
+    const quadro = criar("section", "agora");
+    quadro.append(criar("h3", "", "O que acontece agora"), criar("p", "", e.agora));
+    $("conversa").append(quadro);
+    if (!e.caso) return;
+    guardarCaso(e.caso);
+    const link = criar("a", "botao-comum", "Ver como isso chega à equipe");
+    link.href = "/fila#ao-vivo";
+    link.target = "_blank";  // em outra aba, para a conversa não se perder
+    quadro.append(link, criar("p", "menor", "Abre em outra aba. O caso fica só neste navegador, por até 24 horas, e ninguém da empresa recebe."));
+  } catch (erro) {
+    console.warn("Não consegui mostrar o caso ao vivo:", erro);
+  }
+}
+
 // ---------- 1. Exemplos gravados ----------
 function abrirExemplo(posicao, rolar = true) {
   novaConversa();
@@ -231,6 +267,7 @@ async function enviar(evento) {
   }
   conversa = r.conversa;
   responder(r);
+  mostrarAgora(r);
   falaCliente.scrollIntoView({ behavior: "smooth", block: "start" });
   $("mensagem").value = "";
   $("rotulo").textContent = "Continue a conversa";

@@ -89,6 +89,18 @@ def alertas(passos):
     return lista
 
 
+def dos_passos(passos):
+    """O que a tela do caso tira dos passos do agente."""
+    return {
+        "alertas": alertas(passos),
+        "entendeu": [[p["texto"], p["porque"]] for p in passos if p["tipo"] == "entendeu"],
+        # dict.fromkeys tira os repetidos: o agente pode consultar o mesmo pedido em cada mensagem
+        "consultou": list(dict.fromkeys(p["texto"] for p in passos
+                                        if p["tipo"] == "consultou" and not p["texto"].startswith("Regras: "))),
+        "travas": [[p["texto"], p["porque"]] for p in passos if p["tipo"] == "trava"],
+    }
+
+
 def montar_caso(exemplo, grupo):
     """Junta em um só lugar o que a pessoa precisa para decidir."""
     ultimo = exemplo["turnos"][-1]
@@ -119,14 +131,9 @@ def montar_caso(exemplo, grupo):
         "id": exemplo["id"], "titulo": exemplo["titulo"], "gravado_em": exemplo["gravado_em"],
         "grupo": grupo, "grupo_nome": GRUPOS[grupo][0], "porque": GRUPOS[grupo][1],
         "mensagens": exemplo["mensagens"],
-        "alertas": alertas(passos),
-        "entendeu": [[p["texto"], p["porque"]] for p in passos if p["tipo"] == "entendeu"],
+        **dos_passos(passos),
         "ja_tentado": historico["ja_tentado"] if historico else [],
-        # dict.fromkeys tira os repetidos: o agente pode consultar o mesmo pedido em cada mensagem
-        "consultou": list(dict.fromkeys(p["texto"] for p in passos
-                                        if p["tipo"] == "consultou" and not p["texto"].startswith("Regras: "))),
         "regras": [[c, POLITICA[c]["regra"]] for c in ultimo["categorias"]],
-        "travas": [[p["texto"], p["porque"]] for p in passos if p["tipo"] == "trava"],
         "nivel": ultimo["nivel"] + (" pelo assunto, mas uma pessoa assumiu"
                                     if encaminhamento and ultimo["nivel"] == "sozinho" else ""),
         "falta": falta or ["A aprovação de uma pessoa."],
@@ -140,6 +147,40 @@ def montar_caso(exemplo, grupo):
         "pode_aprovar": bool(acoes) and grupo != "reacao",
         "pode_editar": ultimo["nivel"] != "só pessoa" or bool(exemplo.get("rascunho")),
     }
+
+
+# ---------- Mensagem ao vivo ----------
+# O que acontece depois da resposta, em uma frase, para cada lugar da fila.
+AGORA = {
+    "reacao": "Uma pessoa assume este caso antes dos outros, porque há risco para a saúde.",
+    "volta": "Uma pessoa assume com prioridade e recebe o resumo do que já foi tentado.",
+    "aprovacao": "O agente preparou a ação, e uma pessoa precisa aprovar antes de qualquer mudança.",
+    "pessoa": "Uma pessoa assume o atendimento e responde ao cliente.",
+    "sozinho": "O agente agiu sozinho, e ninguém precisa agir agora. O caso só fecha se o cliente confirmar que deu certo.",
+}
+AGORA_FINANCEIRO = ("O agente enviou a cobrança ao financeiro sozinho, e ninguém precisa aprovar. "
+                    "O financeiro ainda vai analisar, e o caso só fecha se o cliente confirmar que deu certo.")
+
+
+def para_a_equipe(tela):
+    """Mostra como uma resposta ao vivo chega à equipe. Não chama a IA e não guarda nada aqui."""
+    lugar = onde_fica(tela)
+    if lugar == "aguarda_cliente" and any(a["status"] == "aguardando aprovação" for a in tela["acoes"]):
+        lugar = "aprovacao"  # falta uma resposta do cliente, mas já existe uma ação para aprovar
+    agora = AGORA.get(lugar, "")
+    if lugar == "sozinho" and any(a["acao"] == POLITICA["Pagamento ou cobrança"]["acao"] for a in tela["acoes"]):
+        agora = AGORA_FINANCEIRO
+    if lugar == "aprovacao" and tela["perguntas"]:
+        agora += " O agente ainda espera uma resposta do cliente."
+    caso = None
+    if lugar in GRUPOS:
+        pessoa = tela["para_a_pessoa"]  # as mensagens já vêm com os dados pessoais escondidos
+        caso = montar_caso({"id": "ao-vivo", "titulo": " e ".join(tela["categorias"]) or GRUPOS[lugar][0],
+                            "gravado_em": None, "mensagens": pessoa["mensagens"], "turnos": [tela]}, lugar)
+        if not SEM_RASCUNHO & set(tela["categorias"]):
+            caso["sem_rascunho"] = ("Sem rascunho: ao vivo, o site não pede um à IA, para não gastar a cota. "
+                                    "Você pode responder do mesmo jeito.")
+    return {"lugar": lugar, "agora": agora, "caso": caso, "dos_passos": dos_passos(tela["passos"])}
 
 
 def montar_fila(exemplos):

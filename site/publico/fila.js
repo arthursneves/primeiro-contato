@@ -32,7 +32,56 @@ function buscar(endereco) {
   });
 }
 
+// ---------- O caso ao vivo ----------
+// Veio da tela Agente e está guardado só neste navegador, por até 24 horas.
+const CHAVE_DO_CASO = "primeiro-contato:caso-ao-vivo";
+const SELO_AO_VIVO = "Ao vivo, só neste navegador";
+let vivo = null;
+
+function lerCasoAoVivo() {
+  try {
+    const caso = JSON.parse(localStorage.getItem(CHAVE_DO_CASO));
+    if (caso && Date.now() - caso.guardado_em < 24 * 60 * 60 * 1000) return caso;
+    localStorage.removeItem(CHAVE_DO_CASO);
+  } catch { /* navegador sem armazenamento ou texto estragado: a fila abre sem ele */ }
+  return null;
+}
+
+function apagarCasoAoVivo() {
+  try { localStorage.removeItem(CHAVE_DO_CASO); } catch { /* nada a apagar */ }
+  vivo = null;
+  delete decisoes["ao-vivo"];
+  location.hash = "";
+}
+
+function mostrarCasoAoVivoNaLista() {
+  $("secao-ao-vivo").hidden = true;
+  if (!vivo) return;
+  try {
+    $("lista-ao-vivo").replaceChildren(cartao(vivo, "→"));
+    $("secao-ao-vivo").hidden = false;
+  } catch { vivo = null; }
+}
+
 // ---------- 1. A lista ----------
+// Um caso na lista: a marca (como "1º"), o grupo, a mensagem e os selos.
+function cartao(c, marca) {
+  const li = criar("li");
+  const link = criar("a", "caso " + c.grupo);
+  link.href = "#" + c.id;
+  const texto = criar("span");
+  texto.append(criar("b", "", c.grupo_nome), criar("span", "", c.mensagens[0]), criar("small", "", "Por que está aqui: " + c.porque));
+  link.append(criar("strong", "", marca), texto);
+  const decisao = decisoes[c.id] || {};
+  const selos = criar("em");
+  if (c.ao_vivo) selos.append(criar("i", "selo", SELO_AO_VIVO));
+  c.alertas.forEach(([curto]) => selos.append(criar("i", "selo aviso", curto)));
+  [decisao.acao, decisao.envio].filter(Boolean).forEach((d) => selos.append(criar("i", "selo gravado", d + " (simulação)")));
+  if (selos.children.length) texto.append(selos);
+  li.append(link);
+  return li;
+}
+
 function mostrarFila() {
   const d = dados;
   if (!d.gravados) {
@@ -48,21 +97,8 @@ function mostrarFila() {
     return li;
   }));
 
-  $("fila").replaceChildren(...d.fila.map((c, i) => {
-    const li = criar("li");
-    const link = criar("a", "caso " + c.grupo);
-    link.href = "#" + c.id;
-    const texto = criar("span");
-    texto.append(criar("b", "", c.grupo_nome), criar("span", "", c.mensagens[0]), criar("small", "", "Por que está aqui: " + c.porque));
-    link.append(criar("strong", "", `${i + 1}º`), texto);
-    const decisao = decisoes[c.id] || {};
-    const selos = criar("em");
-    c.alertas.forEach(([curto]) => selos.append(criar("i", "selo aviso", curto)));
-    [decisao.acao, decisao.envio].filter(Boolean).forEach((d) => selos.append(criar("i", "selo gravado", d + " (simulação)")));
-    if (selos.children.length) texto.append(selos);
-    li.append(link);
-    return li;
-  }));
+  mostrarCasoAoVivoNaLista();
+  $("fila").replaceChildren(...d.fila.map((c, i) => cartao(c, `${i + 1}º`)));
   if (!d.fila.length) {
     $("fila").replaceChildren(criar("li", "menor", d.gravados ? "Nenhum dos casos gravados precisou de uma pessoa." : "Nenhum caso ainda: gravações pendentes."));
   }
@@ -116,7 +152,7 @@ function mostrarCaso(c) {
   const voltar = criar("a", "voltar", "← Voltar para a fila");
   voltar.href = "#";
   const posicao = dados.fila.indexOf(c) + 1;
-  const titulo = criar("h1", "", `${posicao}º da fila: ${c.titulo}`);
+  const titulo = criar("h1", "", c.ao_vivo ? `Seu caso: ${c.titulo}` : `${posicao}º da fila: ${c.titulo}`);
   titulo.tabIndex = -1;
 
   // No topo: os avisos, o que o cliente escreveu e as duas decisões, uma ao lado da outra.
@@ -144,7 +180,7 @@ function mostrarCaso(c) {
   if (c.travas.length) {
     regra.append(criar("p", "menor", "O que o código garantiu:"), lista(c.travas.map(([t, p]) => (p ? `${t}: ${p}` : t))));
   }
-  const recebida = parte("O cliente já recebeu", "", criar("p", "menor", "Texto fixo, enviado pelo código na gravação."),
+  const recebida = parte("O cliente já recebeu", "", criar("p", "menor", c.ao_vivo ? "Texto fixo, enviado pelo código nesta conversa." : "Texto fixo, enviado pelo código na gravação."),
     criar("div", "fala agente", c.resposta));
   const grade = criar("div", "grade-caso");
   const esquerda = criar("div");
@@ -153,11 +189,12 @@ function mostrarCaso(c) {
   direita.append(resumo, parte("O que o agente consultou", "", lista(c.consultou.length ? c.consultou : ["Nada além das regras."])), regra);
   grade.append(esquerda, direita);
 
-  $("tela-caso").replaceChildren(voltar, titulo,
-    criar("p", "menor", `${c.grupo_nome === c.titulo ? "" : c.grupo_nome + ". "}${c.porque} Gravado em ${c.gravado_em}.`),
+  const quando = c.ao_vivo ? `Recebido em ${new Date(c.guardado_em).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}.` : `Gravado em ${c.gravado_em}.`;
+  $("tela-caso").replaceChildren(voltar, ...(c.ao_vivo ? [criar("span", "selo ao-vivo", SELO_AO_VIVO)] : []), titulo,
+    criar("p", "menor", `${c.grupo_nome === c.titulo ? "" : c.grupo_nome + ". "}${c.porque} ${quando}`),
     ...avisos, decidir,
     criar("p", "menor", "Simulação: suas decisões ficam só nesta página e somem ao recarregar. Nada é enviado ao cliente."),
-    grade, linkDoAgente(c));
+    grade, c.ao_vivo ? botao("Apagar este caso do navegador", "", apagarCasoAoVivo) : linkDoAgente(c));
   mostrarAcao(c, areaAcao);
   mostrarMensagem(c, areaMensagem);
 }
@@ -269,20 +306,27 @@ function mostrarMensagem(c, area) {
 // ---------- Troca entre a lista e o caso ----------
 // O endereço guarda o caso aberto (/fila#cliente-que-volta). Assim o botão "voltar" do navegador funciona.
 function abrirPeloEndereco() {
-  const caso = dados.fila.find((c) => "#" + c.id === location.hash);
+  const pediuAoVivo = location.hash === "#ao-vivo";
+  let caso = pediuAoVivo ? vivo : dados.fila.find((c) => "#" + c.id === location.hash);
+  if (caso && pediuAoVivo) {
+    try { mostrarCaso(caso); } catch { caso = vivo = null; }  // texto guardado incompleto: volta para a lista
+  }
   $("tela-fila").hidden = Boolean(caso);
   $("tela-caso").hidden = !caso;
   if (caso) {
-    mostrarCaso(caso);
+    if (!pediuAoVivo) mostrarCaso(caso);
     $("tela-caso").querySelector("h1").focus({ preventScroll: true });
   } else {
+    $("recado").textContent = "";
     mostrarFila();
+    if (pediuAoVivo) $("recado").textContent = "O caso ao vivo não está mais neste navegador. Os casos gravados continuam abaixo.";
   }
   window.scrollTo(0, 0);
 }
 
 buscar("/api/fila").then((d) => {
   dados = d;
+  vivo = lerCasoAoVivo();
   $("recado").textContent = "";
   $("conteudo-fila").hidden = false;
   abrirPeloEndereco();

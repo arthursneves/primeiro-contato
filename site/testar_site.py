@@ -221,6 +221,19 @@ class Paginas(Base):
             servidor.handler.codigo_ao_ligar = None
         self.assertEqual(self.pedir("/")[0], 200)
 
+    def test_falha_no_caso_ao_vivo_nao_atrapalha_a_resposta(self):
+        corpo = json.dumps({"mensagem": "O creme do PED-1001 me deu coceira"}).encode()
+        certa = json.loads(self.pedir("/api/mensagem", corpo)[2])
+        self.assertEqual(certa["equipe"]["lugar"], "reacao")
+        original = fila.para_a_equipe
+        try:
+            fila.para_a_equipe = lambda _: {}["não existe"]
+            codigo, _, texto = self.pedir("/api/mensagem", corpo)
+        finally:
+            fila.para_a_equipe = original
+        self.assertEqual((codigo, json.loads(texto)["resposta"]), (200, certa["resposta"]))
+        self.assertNotIn("equipe", json.loads(texto))
+
     def test_nao_entrega_outros_arquivos(self):
         for caminho in ("/.env", "/../.env", "/%2e%2e/.env", "/servidor.py", "/dados/mensagens.csv", "/publico/../../.env"):
             self.assertEqual(self.pedir(caminho)[0], 404)
@@ -232,6 +245,70 @@ class Paginas(Base):
         self.assertEqual(self.pedir("/api/mensagem", b"[1]")[0], 400)
         self.assertEqual(self.pedir("/api/mensagem", b"\xff{")[0], 400)
         self.assertEqual(self.pedir("/api/mensagem", b"a" * 60_001)[0], 413)
+
+
+class AoVivo(Base):
+    """Como uma mensagem ao vivo chega à equipe."""
+
+    def equipe(self, mensagem, *falas, conversa=None):
+        codigo, r = self.enviar(mensagem, conversa=conversa, chamar=ia_falsa(*falas) if falas else proibido)
+        self.assertEqual(codigo, 200)
+        return fila.para_a_equipe(r), r
+
+    def avaria(self):
+        categoria = "Avaria ou vazamento"
+        return self.equipe("O perfume do PED-1003 vazou. Recebi em 07/10 e segue a foto. Meu CPF é 000.111.222-33",
+                           usar("consultar_politica", categorias=[categoria], entendimento="vazou"),
+                           usar("registrar_acao", categoria=categoria, numero_pedido="PED-1003", motivo="x"), {"content": "ok"})
+
+    def test_acao_que_espera_aprovacao(self):
+        e, r = self.avaria()
+        self.assertEqual((e["lugar"], e["caso"]["aprovar"], e["caso"]["pode_aprovar"]), ("aprovacao", "reenvio", True))
+        self.assertIn("vazou", e["caso"]["mensagens"][0])
+        self.assertNotIn("000.111", json.dumps(e))  # a equipe recebe sem os dados pessoais
+        self.assertIsNone(e["caso"]["rascunho"])    # ao vivo não há chamada a mais
+        self.assertIn("não gastar a cota", e["caso"]["sem_rascunho"])
+        self.assertEqual(atendimento.limites.chamadas, r["chamadas_ao_modelo"])
+
+    def test_reacao_adversa_nao_tem_botao_de_aprovar(self):
+        e, _ = self.equipe("O creme do PED-1001 me deu coceira")
+        self.assertEqual((e["lugar"], e["caso"]["pode_aprovar"], e["caso"]["pode_editar"]), ("reacao", False, False))
+        self.assertIn("a IA não escreve resposta", e["caso"]["sem_rascunho"])
+        self.assertEqual(e["caso"]["tarefas"], fila.TAREFAS_REACAO)
+
+    def test_outros_casos_para_uma_pessoa(self):
+        e, _ = self.equipe("Não reconheço essa cobrança")
+        self.assertEqual(e["lugar"], "pessoa")
+        self.assertTrue(e["caso"]["tarefas"])
+
+    def test_quem_volta_ate_o_cliente_confirmar(self):
+        exemplo = next(e for e in gravados() if e["id"] == "cliente-que-volta")
+        e, r = self.equipe(exemplo["mensagens"][0], usar("consultar_politica", categorias=["Avaria ou vazamento"], entendimento="x"))
+        self.assertEqual((e["lugar"], e["caso"]["aprovar"]), ("volta", "reenvio"))
+        e, r = self.equipe("E aí, alguma novidade?", conversa=r["conversa"])  # a pessoa continua com o caso
+        self.assertEqual((e["lugar"], len(e["caso"]["mensagens"])), ("volta", 2))
+        e, _ = self.equipe("Agora foi resolvido, obrigada!", conversa=r["conversa"])
+        self.assertEqual((e["lugar"], e["agora"], e["caso"]), ("resolvido", "", None))
+
+    def test_agir_sozinho_explica_em_uma_frase(self):
+        e = fila.para_a_equipe(self.enviar()[1])
+        self.assertEqual((e["lugar"], e["caso"]), ("sozinho", None))
+        self.assertIn("ninguém precisa agir agora", e["agora"])
+        self.assertIn("só fecha se o cliente confirmar", e["agora"])
+
+    def test_cobranca_em_dobro_nao_diz_que_ninguem_precisa_agir(self):
+        categoria = "Pagamento ou cobrança"
+        e, _ = self.equipe("Fui cobrada em dobro no PED-1002", usar("consultar_politica", categorias=[categoria], entendimento="x"),
+                           usar("registrar_acao", categoria=categoria, numero_pedido="PED-1002", motivo="x"), {"content": "ok"})
+        self.assertEqual(e["lugar"], "sozinho")
+        self.assertIn("O financeiro ainda vai analisar", e["agora"])
+
+    def test_pergunta_ao_cliente_nao_mostra_o_quadro(self):
+        e, _ = self.equipe("Cadê meu pedido?", usar("consultar_politica", categorias=["Rastreio"], entendimento="x"), {"content": "?"})
+        self.assertEqual((e["lugar"], e["agora"], e["caso"]), ("aguarda_cliente", "", None))
+
+    def test_toda_situacao_da_fila_tem_explicacao(self):
+        self.assertEqual(set(fila.AGORA), set(fila.GRUPOS) | {"sozinho"})
 
 
 def gravados(**falas):

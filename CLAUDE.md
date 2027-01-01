@@ -56,6 +56,7 @@ Este arquivo orienta o Claude Code, que usei para fazer o projeto. Ele fica púb
 - Todo caso que vai para uma pessoa leva a mensagem do cliente, sem dados pessoais, e todos os assuntos (`para_a_pessoa`).
 - Quem volta pelo mesmo pedido e motivo vai para uma pessoa com prioridade e resumo. O caso só fecha se o cliente confirmar.
 - O site se chama "Primeiro Contato", com a frase "Inteligência para resolver na primeira vez". Todas as telas usam `site/publico/primeiro-contato.css`: azul-marinho, fundo claro e laranja só no mais importante. Sem logo, imagens ou textos do Gogroup, e com o aviso de que não é site oficial. Maiúsculas só no nome do projeto: "primeiro contato", em minúsculas, é o termo das contas do `PLANO.md`.
+- O caso de uma mensagem ao vivo aparece na Fila só no navegador do visitante (`localStorage`, o último caso, por até 24 horas). O servidor não guarda nada, e não há rascunho ao vivo, para não gastar a cota.
 - Na Fila, aprovar a ação e enviar a mensagem são decisões separadas: uma nunca decide a outra.
 - Totais, custos e regras resumidas podem ser públicos: a entrega pede link e repositório públicos. Arquivos e mensagens da base, nunca.
 - Os pedidos, os históricos e a data de "hoje" (10/10/2026) do agente são fictícios.
