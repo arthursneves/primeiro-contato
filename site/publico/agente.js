@@ -62,6 +62,7 @@ function mostrarPassos(r) {
 
   const p = r.para_a_pessoa;
   const recebe = p ? [linhaDoPasso("O que a pessoa recebe", [
+    ...(p.conferir_pedido || []).map((a) => ["⚠ " + a, ""]),  // as gravações antigas não têm este campo
     ["Mensagem do cliente, com os dados pessoais reconhecidos escondidos", p.mensagens.join(" / ")],
     ["Assuntos", p.assuntos.join(", ")],
     ...p.avisos.map((a) => ["⚠ " + a, ""]),

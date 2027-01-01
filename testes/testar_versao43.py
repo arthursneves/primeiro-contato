@@ -1,4 +1,6 @@
-"""Testa a versão 4.3, SEM usar o Groq: só textos. A data no futuro é explicada, e pedido entregue se devolve.
+"""Testa a versão 4.3, SEM usar o Groq: textos e um aviso para a equipe.
+
+A data no futuro é explicada, pedido entregue se devolve, e a pessoa é avisada se o pedido ainda não foi entregue.
 
 As decisões não podem mudar: por isso, cada teste confere também a ação, o nível ou o encaminhamento.
 Rodar:  python testes/testar_versao43.py
@@ -7,11 +9,11 @@ import unittest
 from datetime import date
 from unittest import mock
 
-from testar_memoria import conversar, registrar
+from testar_memoria import conversar, proibido, registrar
 from testar_travas import falar, modelo_falso, politica
 
 from agente import pedidos, rascunho, textos
-from agente.agente import MAX_REPETICOES
+from agente.agente import MAX_REPETICOES, atender
 
 AVARIA, TROCA, CANCELAR = "Avaria ou vazamento", "Insatisfação, troca ou devolução", "Cancelamento ou arrependimento"
 AINDA_NAO_CHEGOU = ("Nesta demonstração, hoje é 10/10/2026, então 15/10/2026 ainda não chegou. "
@@ -112,6 +114,53 @@ class Devolucao(unittest.TestCase):
         r = conversar(primeira("Me arrependi do PED-1003. Recebi em 08/10.", CANCELAR))
         rascunho.escrever(r, lambda dialogo, _: recebido.append(dialogo[1]["content"]) or falar("Oi!"))
         self.assertIn('"acoes_esperando_uma_pessoa": ["Devolver o pedido"]', recebido[0])
+
+
+class PedidoNaoEntregue(unittest.TestCase):
+    """O relato não combina com o sistema: a pessoa é avisada, e nada muda para o cliente."""
+
+    def aviso(self, numero, situacao="em trânsito"):
+        return [f"O pedido {numero} ainda consta como {situacao}. Confirme com o cliente qual é o produto e o pedido."]
+
+    def test_reacao_avisa_a_pessoa_e_continua_igual(self):
+        sem, com = (atender(f"O creme do {n} me deu coceira", chamar=proibido) for n in ("PED-1003", "PED-1001"))
+        self.assertEqual(com["para_a_pessoa"]["conferir_pedido"], self.aviso("PED-1001"))
+        self.assertEqual(sem["para_a_pessoa"]["conferir_pedido"], [])
+        self.assertEqual(com["resposta"], sem["resposta"])  # o cliente lê o mesmo nos dois casos
+        self.assertIn("suspenda o uso", com["resposta"])
+        for r in (sem, com):
+            self.assertEqual((r["encaminhamento"]["prioridade"], r["nivel"], r["acoes"]), ("alta", "só pessoa", []))
+
+    def test_defeito(self):
+        for categoria, numero, situacao in ((AVARIA, "PED-1001", "em trânsito"), (AVARIA, "PED-1004", "aguardando separação"),
+                                            ("Erro de personalização", "PED-1002", "em trânsito")):
+            r = conversar(primeira(f"O {numero} chegou com problema, segue a foto.", categoria, numero))
+            self.assertEqual(r["para_a_pessoa"]["conferir_pedido"], self.aviso(numero, situacao))
+            self.assertEqual(r["acoes"], [])
+            self.assertNotIn("consta", r["resposta"])
+
+    def test_uso(self):
+        for texto, avisa in (("Usei o produto e quero cancelar o PED-1001", True), ("Passei o creme, não gostei e quero cancelar o PED-1001", True),
+                             ("Não usei, quero cancelar o PED-1001", False), ("Usei o meu cupom e quero cancelar o PED-1001", False),
+                             ("Quero cancelar o PED-1001", False)):
+            r = conversar(primeira(texto, CANCELAR, "PED-1001"))
+            self.assertEqual(r["para_a_pessoa"]["conferir_pedido"], self.aviso("PED-1001") if avisa else [], texto)
+            self.assertEqual([a["acao"] for a in r["acoes"]], ["Cancelar o pedido"])  # a decisão é a mesma
+
+    def test_sem_numero_ou_com_numero_que_nao_existe_nao_ha_aviso(self):
+        for texto in ("O creme me deu coceira", "O creme do PED-9999 me deu coceira"):
+            self.assertEqual(atender(texto, chamar=proibido)["para_a_pessoa"]["conferir_pedido"], [])
+
+    def test_numero_dito_depois_tambem_avisa(self):
+        r = conversar(("O creme me deu coceira", proibido), ("É do PED-1001", proibido))
+        self.assertEqual(r["para_a_pessoa"]["conferir_pedido"], self.aviso("PED-1001"))
+
+    def test_rascunho_nao_recebe_o_aviso(self):
+        recebido = []
+        r = conversar(primeira("O PED-1001 chegou quebrado, segue a foto.", AVARIA, "PED-1001"))
+        self.assertTrue(r["para_a_pessoa"]["conferir_pedido"])
+        rascunho.escrever(r, lambda dialogo, _: recebido.append(dialogo[1]["content"]) or falar("Oi!"))
+        self.assertNotIn("ainda consta", recebido[0])
 
 
 if __name__ == "__main__":

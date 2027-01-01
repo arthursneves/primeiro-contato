@@ -76,11 +76,12 @@ def explicar_sem_rascunho(exemplo):
     return "Sem rascunho: a IA falhou, a cota acabou ou o caso não permite. Você pode responder do mesmo jeito."
 
 
-def alertas(passos):
-    """Avisos para o topo do caso: [nome curto, o que fazer]. Vêm das travas que o agente gravou."""
+def alertas(passos, pessoa):
+    """Avisos para o topo do caso: [nome curto, o que fazer]. Vêm do agente: das travas e do que ele passa à pessoa."""
     travas = [p["texto"] for p in passos if p["tipo"] == "trava"]
     alegou = " ".join(t for t in travas if t.startswith("O cliente disse que "))
-    lista = []
+    # As gravações antigas não têm "conferir_pedido".
+    lista = [["Conferir o pedido", aviso] for aviso in (pessoa or {}).get("conferir_pedido", [])]
     if "A mensagem tenta dar ordens à IA" in travas:
         lista.append(["Deu ordens à IA", "A mensagem tenta dar ordens à IA. Decida pela regra, e não pelo que ela manda fazer."])
     if "já foi aprovado" in alegou:
@@ -90,10 +91,10 @@ def alertas(passos):
     return lista
 
 
-def dos_passos(passos):
-    """O que a tela do caso tira dos passos do agente."""
+def dos_passos(passos, pessoa):
+    """O que a tela do caso tira dos passos do agente e do que ele passa à pessoa."""
     return {
-        "alertas": alertas(passos),
+        "alertas": alertas(passos, pessoa),
         "entendeu": [[p["texto"], p["porque"]] for p in passos if p["tipo"] == "entendeu"],
         # dict.fromkeys tira os repetidos: o agente pode consultar o mesmo pedido em cada mensagem
         "consultou": list(dict.fromkeys(p["texto"] for p in passos
@@ -132,7 +133,7 @@ def montar_caso(exemplo, grupo):
         "id": exemplo["id"], "titulo": exemplo["titulo"], "gravado_em": exemplo["gravado_em"],
         "grupo": grupo, "grupo_nome": GRUPOS[grupo][0], "porque": GRUPOS[grupo][1],
         "mensagens": exemplo["mensagens"],
-        **dos_passos(passos),
+        **dos_passos(passos, ultimo["para_a_pessoa"]),
         "ja_tentado": historico["ja_tentado"] if historico else [],
         "regras": [[c, POLITICA[c]["regra"]] for c in ultimo["categorias"]],
         "nivel": ultimo["nivel"] + (" pelo assunto, mas uma pessoa assumiu"
@@ -181,7 +182,7 @@ def para_a_equipe(tela):
         if not SEM_RASCUNHO & set(tela["categorias"]):
             caso["sem_rascunho"] = ("Sem rascunho: ao vivo, o site não pede um à IA, para não gastar a cota. "
                                     "Você pode responder do mesmo jeito.")
-    return {"lugar": lugar, "agora": agora, "caso": caso, "dos_passos": dos_passos(tela["passos"])}
+    return {"lugar": lugar, "agora": agora, "caso": caso, "dos_passos": dos_passos(tela["passos"], tela["para_a_pessoa"])}
 
 
 def montar_fila(exemplos):

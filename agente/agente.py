@@ -5,6 +5,7 @@ Para continuar a conversa:  atender("nova mensagem", conversa=resultado_anterior
 Nada é gravado em disco: tudo volta no dicionário de resposta.
 """
 import json
+import re
 
 from . import pedidos, seguranca, textos
 from .ferramentas import DESCRICOES, DUVIDA, Atendimento
@@ -99,6 +100,22 @@ def revisar_agradecimento(ficha, texto):
     return seguranca.revisar_resposta(texto, fontes)
 
 
+# ---------- O relato não combina com o sistema: aviso só para a pessoa ----------
+RELATOS = {"Reação adversa", "Avaria ou vazamento", "Erro de personalização"}
+# "Usei o creme" conta. "Não usei" e "usei o cupom" não contam.
+USOU = (r"(?<!nao )(?<!nunca )(?<!nem )\b(?:usei|usou|usamos|usaram|usando|apliquei|experimentei)\b"
+        r"(?! (?:\w+ ){0,2}(?:cupo[mn]|cashback|credito|cartao|pix|codigo|link|site|app|aplicativo|saldo|frete))|"
+        r"(?<!nao )\bpassei (?:\w+ ){0,2}(?:creme|perfume|sabonete|hidratante|produto|oleo|batom|locao)")
+
+
+def pedidos_a_conferir(ficha, outros):
+    """O cliente conta uso, defeito ou reação, mas o pedido ainda não foi entregue? Não muda decisão nem resposta."""
+    if not RELATOS & set(ficha.categorias + outros) and not re.search(USOU, seguranca.simplificar(ficha.texto_todo)):
+        return []
+    citados = [(n, pedidos.buscar(n)) for n in numeros_citados(ficha.mensagem)]
+    return [textos.conferir_pedido(n, p["status"]) for n, p in citados if p and p["status"] != "entregue"]
+
+
 def para_a_pessoa(ficha):
     """O que acompanha todo caso que uma pessoa vai receber. Nada depende de a IA resumir bem."""
     espera_aprovacao = any(a["status"] != "feita" for a in ficha.acoes)
@@ -107,11 +124,14 @@ def para_a_pessoa(ficha):
         return None
     avisos = [f"Sintoma novo: {s}" for s in ficha.sintomas_novos]
     avisos += [f"O cliente disse que {a}. Conferir no sistema." for a in seguranca.alegacoes(ficha.texto_todo)]
+    outros = outros_assuntos(ficha.texto_todo, ficha.categorias)
     return {
         "mensagens": list(ficha.mensagens),  # já sem os dados pessoais que o código reconhece
         "assuntos": list(ficha.categorias),
-        "outros_assuntos": outros_assuntos(ficha.texto_todo, ficha.categorias),  # achados por palavras: conferir
+        "outros_assuntos": outros,  # achados por palavras: conferir
         "avisos": avisos,
+        # Separado dos avisos porque a IA não recebe: o rascunho ao cliente não pode duvidar dele.
+        "conferir_pedido": pedidos_a_conferir(ficha, outros),
     }
 
 
@@ -404,6 +424,8 @@ def mostrar(resultado):
         print(f"  AÇÃO: {a['acao']} → {a['status']}" + (f" (conferir: {a['conferir']})" if a["conferir"] else ""))
     pessoa = resultado["para_a_pessoa"]
     if pessoa:
+        for aviso in pessoa["conferir_pedido"]:
+            print(f"  ATENÇÃO, PESSOA: {aviso}")
         print(f"  VAI PARA A PESSOA: \"{' / '.join(pessoa['mensagens'])}\" | assuntos: {', '.join(pessoa['assuntos']) or 'nenhum'}"
               + (f" | conferir também: {', '.join(pessoa['outros_assuntos'])}" if pessoa["outros_assuntos"] else "")
               + (f" | AVISOS: {' '.join(pessoa['avisos'])}" if pessoa["avisos"] else ""))

@@ -26,7 +26,7 @@ Este arquivo orienta o Claude Code, que usei para fazer o projeto. Ele fica púb
 | `PLANO.md` | Motivos, custos, contatos evitáveis e regras do agente (aprovado) |
 | `RESULTADOS.md` | Rodadas de teste, antes e depois, e códigos dos arquivos congelados. Só acrescentar, nunca apagar |
 | `agente/` | O agente. A entrada é `atender()` em `agente.py`; as regras estão em `politica.py`, as travas em `seguranca.py`, os textos ao cliente em `textos.py` e o rascunho para o atendente em `rascunho.py` |
-| `testes/testar_travas.py`, `testes/testar_memoria.py`, `testes/testar_historico.py`, `testes/testar_versao2.py`, `testes/testar_versao3.py`, `testes/testar_versao4.py`, `testes/testar_versao41.py`, `testes/testar_versao42.py`, `testes/testar_versao43.py` | 193 travas com IA falsa, sem gastar o Groq |
+| `testes/testar_travas.py`, `testes/testar_memoria.py`, `testes/testar_historico.py`, `testes/testar_versao2.py`, `testes/testar_versao3.py`, `testes/testar_versao4.py`, `testes/testar_versao41.py`, `testes/testar_versao42.py`, `testes/testar_versao43.py` | 199 travas com IA falsa, sem gastar o Groq |
 | `testes/rodar_testes.py` | 11 casos com o Groq; aceita números, como `2 8 11` |
 | `testes/prova_final.py` | Prova da versão 1, já executada: 6 de 10. Não rodar inteira de novo |
 | `testes/prova_v3.md`, `testes/prova_v3.py` | Prova da versão 3, já executada: 5 de 10, com falha grave no caso 10. Só aceita a versão 3 |
@@ -54,6 +54,8 @@ Este arquivo orienta o Claude Code, que usei para fazer o projeto. Ele fica púb
 - Sintoma no corpo é reação adversa, mesmo que o cliente negue, minimize, pergunte se é normal ou peça para não encaminhar. Em dúvida de saúde sem sintoma, o agente pede para esperar a resposta antes de usar, sem dizer se pode ou não pode.
 - Atraso só se o cliente disser que passou do prazo ou se o prazo do sistema venceu.
 - Todo caso que vai para uma pessoa leva a mensagem do cliente, sem dados pessoais, e todos os assuntos (`para_a_pessoa`).
+- Relato de uso, defeito ou reação com pedido que não consta como entregue: aviso só para a pessoa, no topo do caso (`conferir_pedido`). Não muda a decisão, não aparece ao cliente e não vai para a IA do rascunho.
+- Em exemplos e sugestões, reação adversa só com pedido entregue (PED-1003 ou PED-1006).
 - Quem volta pelo mesmo pedido e motivo vai para uma pessoa com prioridade e resumo. O caso só fecha se o cliente confirmar.
 - O site se chama "Primeiro Contato", com a frase "Inteligência para resolver na primeira vez". Todas as telas usam `site/publico/primeiro-contato.css`: azul-marinho, fundo claro e laranja só no mais importante. Sem logo, imagens ou textos do Gogroup, e com o aviso de que não é site oficial. Maiúsculas só no nome do projeto: "primeiro contato", em minúsculas, é o termo das contas do `PLANO.md`.
 - O caso de uma mensagem ao vivo aparece na Fila só no navegador do visitante (`localStorage`, o último caso, por até 24 horas). O servidor não guarda nada, e não há rascunho ao vivo, para não gastar a cota.
@@ -68,7 +70,7 @@ Este arquivo orienta o Claude Code, que usei para fazer o projeto. Ele fica púb
 
 ## Próximos passos
 
-1. **A versão 4.3 não passou por uma prova nova.** Os números que valem são os das provas: 6 de 10 (versão 1), 5 de 10 (versão 3) e 9 de 10 (versão 4.1). A 4.2 corrigiu o caso 8 depois, só com IA falsa: nunca dizer que ela acerta 10 de 10. A 4.3 só mudou textos. A instrução do rascunho também não foi testada com a IA de verdade.
+1. **A versão 4.3 não passou por uma prova nova.** Os números que valem são os das provas: 6 de 10 (versão 1), 5 de 10 (versão 3) e 9 de 10 (versão 4.1). A 4.2 corrigiu o caso 8 depois, só com IA falsa: nunca dizer que ela acerta 10 de 10. A 4.3 mudou textos e ganhou o aviso de pedido não entregue, só para a pessoa. A instrução do rascunho também não foi testada com a IA de verdade.
 2. **Exemplos do site:** os 6 estão gravados, com data de 01/01/2027. Gravar de novo só quando a pessoa pedir: `python site/gravar_exemplos.py`.
 3. **Publicar no Vercel**, só quando a pessoa pedir. Pontos a resolver:
    - criar o banco Upstash Redis e ligar ao projeto;

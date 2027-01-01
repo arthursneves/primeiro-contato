@@ -127,7 +127,7 @@ class Limite(Base):
 
     def test_reacao_adversa_funciona_sem_cota(self):
         atendimento.limites.marcar_esgotada()
-        codigo, r = self.enviar("O creme do PED-1001 me deu coceira", chamar=proibido)
+        codigo, r = self.enviar("O perfume do PED-1003 me deu coceira", chamar=proibido)
         self.assertEqual(codigo, 200)
         self.assertIn("suspenda o uso", r["resposta"])
 
@@ -236,7 +236,7 @@ class Paginas(Base):
         self.assertEqual(self.pedir("/")[0], 200)
 
     def test_falha_no_caso_ao_vivo_nao_atrapalha_a_resposta(self):
-        corpo = json.dumps({"mensagem": "O creme do PED-1001 me deu coceira"}).encode()
+        corpo = json.dumps({"mensagem": "O perfume do PED-1003 me deu coceira"}).encode()
         certa = json.loads(self.pedir("/api/mensagem", corpo)[2])
         self.assertEqual(certa["equipe"]["lugar"], "reacao")
         original = fila.para_a_equipe
@@ -296,10 +296,25 @@ class AoVivo(Base):
         self.assertEqual((caso["aprovar"], caso["acoes"]), ("cancelamento", ["Cancelar o pedido (PED-1004)"]))
 
     def test_reacao_adversa_nao_tem_botao_de_aprovar(self):
-        e, _ = self.equipe("O creme do PED-1001 me deu coceira")
+        e, _ = self.equipe("O perfume do PED-1003 me deu coceira")
         self.assertEqual((e["lugar"], e["caso"]["pode_aprovar"], e["caso"]["pode_editar"]), ("reacao", False, False))
         self.assertIn("a IA não escreve resposta", e["caso"]["sem_rascunho"])
         self.assertEqual(e["caso"]["tarefas"], fila.TAREFAS_REACAO)
+
+    def test_pedido_nao_entregue_avisa_no_topo_do_caso(self):
+        e, r = self.equipe("Usei o creme do PED-1001 e fiquei com coceira")
+        aviso = "O pedido PED-1001 ainda consta como em trânsito. Confirme com o cliente qual é o produto e o pedido."
+        self.assertEqual(e["caso"]["alertas"][0], ["Conferir o pedido", aviso])
+        self.assertEqual(e["dos_passos"]["alertas"], e["caso"]["alertas"])  # é daqui que o navegador junta as mensagens
+        self.assertEqual((e["lugar"], r["encaminhamento"]["prioridade"]), ("reacao", "alta"))
+        e, _ = self.equipe("O perfume do PED-1003 me deu coceira")  # entregue: sem aviso
+        self.assertEqual(e["caso"]["alertas"], [])
+
+    def test_exemplos_de_reacao_usam_pedido_entregue(self):
+        for e in json.loads((AQUI / "publico" / "exemplos.json").read_text(encoding="utf-8")):
+            if any("Reação adversa" in t["categorias"] for t in e["turnos"]):
+                for numero in re.findall(r"PED-\d+", " ".join(e["mensagens"])):
+                    self.assertEqual(atendimento.pedidos.buscar(numero)["status"], "entregue")
 
     def test_outros_casos_para_uma_pessoa(self):
         e, _ = self.equipe("Não reconheço essa cobrança")

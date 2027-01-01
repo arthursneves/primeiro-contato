@@ -87,6 +87,11 @@ def depois_da_pessoa(e_reacao, sintoma_novo, caso_aberto):
     return JA_COM_PESSOA + (" " + CASO_ABERTO if caso_aberto else "")
 
 
+def conferir_pedido(numero, situacao):
+    """Só a equipe lê. Ao cliente, o agente nunca diz que o relato não combina com o sistema."""
+    return f"O pedido {numero} ainda consta como {situacao}. Confirme com o cliente qual é o produto e o pedido."
+
+
 # ---------- Situação do pedido, só com dados do sistema ----------
 def situacao(numero, pedido):
     prazo = pedido["prazo_entrega"].strftime("%d/%m/%Y")

@@ -25,7 +25,7 @@ import servidor  # noqa: E402
 from testar_site import Paginas, ia_com_erro, proibido, rastreio  # noqa: E402
 
 PERGUNTA = "Cadê o PED-1001?"
-SINTOMA = "O creme do PED-1001 me deu coceira"
+SINTOMA = "O perfume do PED-1003 me deu coceira"
 
 
 class BancoFalso:
