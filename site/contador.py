@@ -60,7 +60,7 @@ class LimitesNoBanco:
         """Os nomes das três contas de hoje. O endereço do visitante nunca vai para o banco."""
         dia = datetime.now(timezone.utc).date().isoformat()
         codigo = hmac.new(protecao.SEGREDO, f"{dia} {visitante}".encode(), hashlib.sha256).hexdigest()[:32]
-        return f"voltazero:{dia}:visitante:{codigo}", f"voltazero:{dia}:chamadas", f"voltazero:{dia}:esgotada"
+        return f"primeirocontato:{dia}:visitante:{codigo}", f"primeirocontato:{dia}:chamadas", f"primeirocontato:{dia}:esgotada"
 
     def _validade(self):
         """Segundos até uma hora depois da virada do dia. Depois disso, o banco apaga a conta."""

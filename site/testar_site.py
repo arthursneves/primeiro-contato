@@ -177,6 +177,15 @@ class Paginas(Base):
                 self.assertIn('name="robots" content="noindex', texto)
                 self.assertIn("Projeto de processo seletivo", texto)
 
+    def test_nome_do_projeto_em_todas_as_telas(self):
+        for caminho in ("/", "/fila", "/agente", "/como-foi-feito"):
+            texto = self.pedir(caminho)[2]
+            self.assertIn("<title>Primeiro Contato | ", texto)
+            self.assertIn("<b>Primeiro Contato</b><span>Inteligência para resolver na primeira vez</span>", texto)
+            self.assertIn('href="/primeiro-contato.css"', texto)
+        # O termo das contas continua com minúscula, para não parecer o nome do projeto.
+        self.assertIn("Primeiro contato de rastreio e atraso", self.pedir("/")[2])
+
     def test_menu_e_botao_do_painel(self):
         for caminho in ("/", "/fila", "/agente", "/como-foi-feito"):
             menu = re.search(r"<nav.*?</nav>", self.pedir(caminho)[2], re.S)[0]

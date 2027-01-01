@@ -26,7 +26,7 @@ ARQUIVOS = {
     "/fila": ("fila.html", "text/html"),
     "/agente": ("agente.html", "text/html"),
     "/como-foi-feito": ("como-foi-feito.html", "text/html"),
-    "/volta-zero.css": ("volta-zero.css", "text/css"),
+    "/primeiro-contato.css": ("primeiro-contato.css", "text/css"),
     "/painel.js": ("painel.js", "text/javascript"),
     "/fila.js": ("fila.js", "text/javascript"),
     "/agente.js": ("agente.js", "text/javascript"),

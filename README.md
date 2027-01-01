@@ -1,6 +1,6 @@
-# Volta Zero
+# Primeiro Contato
 
-*Para o cliente não precisar voltar pelo mesmo problema.*
+*Inteligência para resolver na primeira vez.*
 
 Este é o meu projeto para um processo seletivo de estágio, sobre o atendimento da Gocase e da GoBeauté. Não é um site oficial. Fiz com o Claude Code: ele escreveu boa parte do código e dos textos, e eu decidi as regras, li os resultados e aprovei cada etapa.
 
