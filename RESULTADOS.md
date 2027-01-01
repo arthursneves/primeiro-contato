@@ -1303,3 +1303,69 @@ Estes códigos (início do SHA-256) substituem os da primeira versão 4.3.
 | `testes/prova_v3.md` | `B2C57F723CC6CE2A` |
 | `testes/prova_v4.md` | `957E93D0A97FD3EB` |
 | `testes/prova_v4_resultado.txt` | `BD44BA5FCD5DAC06` |
+
+## Versão 4.4, em 01/01/2027
+
+Um defeito visto no site publicado: depois de o agente responder, o cliente escrevia "ok obrigado", e ele repetia a resposta anterior. **Os placares das provas não mudam, e a versão 4.4 não passou por uma prova nova.**
+
+### O que mudou
+
+Se a mensagem inteira for um agradecimento ou "ok", depois de uma resposta do agente, o código responde sem chamar a IA:
+
+| Situação | Resposta |
+|---|---|
+| O agente respondeu sozinho | "Por nada! Se precisar de mais alguma coisa, é só chamar." |
+| Uma pessoa está com o caso ou precisa aprovar | "Por nada! Seu caso continua com a nossa equipe." |
+| O agente tinha feito uma pergunta | "Para eu continuar, ainda preciso da sua ajuda." e só a pergunta |
+
+- **Não fecha o caso** e não muda nenhuma ação. Só a confirmação clara fecha, como antes.
+- **Não vale se houver qualquer outra informação,** como "ok, mas ainda não chegou", "ok?" ou um emoji que não seja de agradecimento. Sintoma, ordem ou pedido de ajuda na mesma mensagem segue o fluxo normal.
+- **Reação adversa:** a resposta mantém a orientação de suspender o uso.
+- **Caso que o cliente já confirmou como resolvido:** um "valeu" não o reabre mais. Uma reclamação nova continua reabrindo.
+- Um "ok" não gasta uma das 2 tentativas de responder à pergunta, mas conta no limite de 8 mensagens da conversa.
+- Arquivos mudados no agente: `agente.py`, `politica.py` e `textos.py`. A instrução da IA não mudou.
+
+### Testes com IA falsa
+
+**217 de 217:** as 199 anteriores, sem nenhuma mudança, e 18 novas em `testar_versao44.py`. Site: 53 de 53. Contador: 17 de 17. O Groq não foi usado.
+
+Na primeira vez, 2 das 18 novas falharam por erro nos próprios testes: um reutilizava a IA falsa depois de gastar as falas, e o outro esperava uma ação onde o agente já perguntava de qual pedido se tratava. Corrigi os testes, e não o agente.
+
+Comparei a 4.3 com a 4.4 em 1.344 conversas inventadas, sem agradecimento. Nenhuma decisão e nenhuma resposta mudou.
+
+### Limites
+
+- O código só reconhece as formas mais comuns. As outras, como "show" ou "ótimo", seguem o fluxo normal e ainda podem repetir a resposta.
+
+## Versão 4.4 congelada em 01/01/2027
+
+Estes códigos (início do SHA-256) substituem os da versão 4.3.
+
+| Arquivo | Código |
+|---|---|
+| `agente/__init__.py` | `5B65445E158E0CFA` |
+| `agente/agente.py` | `91F968BA27990443` |
+| `agente/ferramentas.py` | `688B1C55DF84BBF0` |
+| `agente/modelo.py` | `A1C2D9F64BE9C775` |
+| `agente/pedidos.py` | `A0F734A8FB83EC5A` |
+| `agente/politica.py` | `BA723556279ECBFC` |
+| `agente/rascunho.py` | `EDD3B429895E6218` |
+| `agente/seguranca.py` | `33E7324AE4D99CE1` |
+| `agente/textos.py` | `04319F13F145D1AC` |
+| `testes/prova_final.py` | `E86748DE5EA59432` |
+| `testes/prova_v3.py` | `0C3C2CF78CBE3D97` |
+| `testes/prova_v4.py` | `5EF7E602B2C3DEEA` |
+| `testes/rodar_testes.py` | `50045AA0B0836D39` |
+| `testes/testar_historico.py` | `E664565BE3636784` |
+| `testes/testar_memoria.py` | `B75F62AB0FF88EE4` |
+| `testes/testar_travas.py` | `BDDC0F738BFD934B` |
+| `testes/testar_versao2.py` | `76858671134D9064` |
+| `testes/testar_versao3.py` | `1FAE082050B2C050` |
+| `testes/testar_versao4.py` | `C2180ACD426D3D39` |
+| `testes/testar_versao41.py` | `E51764C929E63DF2` |
+| `testes/testar_versao42.py` | `F9B81A5715933934` |
+| `testes/testar_versao43.py` | `EBDE1D2665ECC777` |
+| `testes/testar_versao44.py` | `2BB61AD35190A68C` |
+| `testes/prova_v3.md` | `B2C57F723CC6CE2A` |
+| `testes/prova_v4.md` | `957E93D0A97FD3EB` |
+| `testes/prova_v4_resultado.txt` | `BD44BA5FCD5DAC06` |

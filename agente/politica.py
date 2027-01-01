@@ -271,6 +271,19 @@ def cliente_confirmou(texto):
     return bool(re.fullmatch(CONFIRMACAO, texto.strip(), re.I))
 
 
+# A mensagem inteira precisa ser agradecimento ou "ok". Qualquer outra palavra, número ou "?" segue o fluxo normal.
+_OK = (r"ok|okay|okey|blz|beleza|certo|combinado|entendi|entendido|(?:esta|ta) (?:bom|bem|certo|ok)|ta|valeu|vlw|"
+       r"obrigad[oa]|obrigadao|brigad[oa]|brigadao|obg|obgd|agradeco|agradecid[oa]")
+_ENFEITE = (r"muito|mesmo|entao|viu|(?:pel[oa]|a) (?:sua )?(?:ajuda|atencao|atendimento|retorno|resposta|informacao)|"
+            "[\U0001F44D\U0001F44C\U0001F64F\U0001F60A\U0001F642\U0001F604\U0001F601\u2764\U0001F499\U0001F3FB-\U0001F3FF]")
+
+
+def so_agradeceu(texto):
+    """"Ok, obrigado" vale. "Ok, mas ainda não chegou" e "ok?" não valem."""
+    limpo = " ".join(re.sub(r"[.,!]", " ", simplificar(texto)).split())
+    return bool(re.search(rf"\b(?:{_OK})\b", limpo)) and bool(re.fullmatch(rf"(?:(?:\b(?:{_OK})\b|{_ENFEITE}) ?)+", limpo))
+
+
 def mesmo_motivo(uma, outra):
     return uma == outra or {uma, outra} <= MESMO_ASSUNTO
 

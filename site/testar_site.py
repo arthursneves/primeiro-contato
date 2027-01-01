@@ -71,6 +71,17 @@ class Conversa(Base):
         _, r2 = self.enviar("Deixa pra lá", conversa=r1["conversa"], chamar=proibido)
         self.assertTrue(r2["encaminhamento"])
 
+    def test_agradecimento_nao_repete_a_resposta_nem_chama_a_ia(self):
+        _, r1 = self.enviar()
+        codigo, r2 = self.enviar("ok obrigado", conversa=r1["conversa"], chamar=proibido)
+        self.assertEqual((codigo, r2["chamadas_ao_modelo"]), (200, 0))
+        self.assertEqual(r2["resposta"], "Por nada! Se precisar de mais alguma coisa, é só chamar.")
+        self.assertEqual(fila.para_a_equipe(r2)["lugar"], "sozinho")
+        _, r1 = self.enviar("Não reconheço essa cobrança", chamar=proibido)
+        _, r2 = self.enviar("ok obrigado", conversa=r1["conversa"], chamar=proibido)
+        self.assertEqual(r2["resposta"], "Por nada! Seu caso continua com a nossa equipe.")
+        self.assertEqual(fila.para_a_equipe(r2)["lugar"], "pessoa")  # o caso continua na fila
+
     def test_memoria_alterada_e_recusada(self):
         assinado = self.enviar()[1]["conversa"]
         texto, assinatura = assinado.split(".")

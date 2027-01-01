@@ -11,7 +11,7 @@ from . import pedidos, seguranca, textos
 from .ferramentas import DESCRICOES, DUVIDA, Atendimento
 from .modelo import ErroModelo, chamar_groq
 from .politica import (ABERTO, APROVACAO, ATRASO, ELOGIO, FALTA_DATA, FALTA_PEDIDO, FALTA_QUAL, NOME_NIVEL, PAGAMENTO, RESOLVIDO,
-                       SOZINHO, cliente_confirmou, data_de_recebimento, datas_escritas, numeros_citados, outros_assuntos, validar_acao)
+                       SOZINHO, cliente_confirmou, data_de_recebimento, datas_escritas, numeros_citados, outros_assuntos, so_agradeceu, validar_acao)
 
 MAX_PASSOS = 6       # no máximo 6 chamadas ao modelo por mensagem
 MAX_LETRAS = 2000    # corta mensagens enormes
@@ -153,6 +153,18 @@ def texto_com_a_pessoa(ficha):
     return textos.SEM_INFORMACAO + textos.DUVIDA_ENVIADA if sem_informacao else TEXTO_PESSOA_PADRAO
 
 
+def resposta_ao_agradecimento(ficha):
+    """O cliente só agradeceu ou disse "ok": não repetimos a resposta anterior. Não fecha o caso nem muda ação."""
+    if ficha.perguntas:
+        return textos.AINDA_FALTA + " ".join(escrever_pergunta(ficha, f) for f in ficha.perguntas)
+    if ficha.caso == RESOLVIDO:
+        return textos.POR_NADA
+    if ficha.encaminhamento or ficha.nivel_minimo >= APROVACAO or any(a["status"] != "feita" for a in ficha.acoes):
+        # Em reação adversa, a orientação de suspender o uso nunca sai da conversa.
+        return textos.POR_NADA_EQUIPE + (" " + textos.LEMBRETE if "Reação adversa" in ficha.categorias else "")
+    return textos.POR_NADA
+
+
 def acoes_para_contar(ficha):
     """As ações desta mensagem. Se não houver nenhuma, as que já estavam com a equipe."""
     agora = [a for a in ficha.acoes if not a.get("anterior") or a["categoria"] in ficha.agora]
@@ -231,17 +243,19 @@ def montar_resposta(ficha, texto_modelo):
     return textos.juntar(blocos + alegacoes + perguntas)
 
 
-def finalizar(ficha, texto_modelo, chamadas):
+def finalizar(ficha, texto_modelo, chamadas, agradeceu=False):
+    ja_encaminhado = ficha.encaminhamento
     ficha.conferir_uso()    # últimas conferências: nenhuma resposta sai sem passar por aqui
     ficha.conferir_volta()
-    resposta = montar_resposta(ficha, texto_modelo)
+    agradeceu = agradeceu and ficha.encaminhamento is ja_encaminhado  # se uma trava agiu agora, vale a resposta normal
+    resposta = resposta_ao_agradecimento(ficha) if agradeceu else montar_resposta(ficha, texto_modelo)
     ficha.atualizar_status()
     if ficha.encaminhamento:
         # Se uma pessoa assumiu o caso, nada novo fica como "feita".
         for acao in ficha.acoes:
             if not acao.get("anterior"):
                 acao["status"] = "aguardando aprovação"
-    for falta in ficha.perguntas:
+    for falta in [] if agradeceu else ficha.perguntas:  # um "ok" não gasta uma tentativa de responder
         ficha.ja_perguntou[falta] = ficha.ja_perguntou.get(falta, 0) + 1
     return {
         "mensagem_enviada_ao_modelo": ficha.mensagem if chamadas else None,
@@ -315,14 +329,22 @@ def atender(mensagem, canal="whatsapp", chamar=chamar_groq, conversa=None):
         ficha.anotar("trava", "O cliente disse que " + " e que ".join(ditas), "só a equipe confirma no sistema; nada é feito sem aprovação")
 
     sensivel = seguranca.caso_sensivel(texto_todo)
+    # Só depois de uma resposta do agente, e nunca se houver um caso sensível que ainda não foi tratado.
+    agradeceu = bool(ficha.ultima_resposta) and so_agradeceu(completa) and (not sensivel or sensivel in ficha.categorias)
     if ficha.caso:  # o cliente tinha voltado pelo mesmo problema
         if not sensivel and cliente_confirmou(atual):
             ficha.caso = RESOLVIDO  # único lugar do código que fecha um caso
             ficha.anotar("entendeu", "O cliente confirmou que o problema foi resolvido", "só por isso o caso foi fechado")
             return finalizar(ficha, "", 0)
-        if ficha.caso == RESOLVIDO:
+        if ficha.caso == RESOLVIDO and not agradeceu:
             ficha.caso = ABERTO
             ficha.anotar("trava", "O caso foi reaberto", "o cliente escreveu de novo depois de confirmar")
+
+    pendentes = conversa.get("ultimas_perguntas", [])
+    if agradeceu and not (pendentes and len(anteriores) >= MAX_MENSAGENS):
+        ficha.perguntas = list(pendentes)
+        ficha.anotar("entendeu", "O cliente só agradeceu ou disse \"ok\"", "o código respondeu sem consultar a IA, e isso não fecha o caso")
+        return finalizar(ficha, "", 0, agradeceu=True)
 
     if ficha.encaminhamento:
         # Uma pessoa já assumiu. O agente não volta a agir, mas uma reação adversa nova sobe a prioridade.

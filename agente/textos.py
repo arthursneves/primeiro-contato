@@ -13,6 +13,11 @@ VAZIA = "Oi! Como posso te ajudar?"
 ELOGIO = "Que mensagem boa de ler! Obrigado pelo carinho."
 RESOLVIDO = "Que bom que deu certo! Obrigado por confirmar. Se precisar, é só chamar."
 
+# ---------- Quando o cliente só agradece ou diz "ok" ----------
+POR_NADA = "Por nada! Se precisar de mais alguma coisa, é só chamar."
+POR_NADA_EQUIPE = "Por nada! Seu caso continua com a nossa equipe."
+AINDA_FALTA = "Para eu continuar, ainda preciso da sua ajuda. "
+
 # ---------- Quando uma pessoa assume ----------
 PESSOA = {
     "Dúvida de saúde": (
