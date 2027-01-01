@@ -6,6 +6,8 @@ Este arquivo orienta o Claude Code, que usei para fazer o projeto. Ele fica púb
 
 **Como escrever:** português simples, e código em Python simples, comentado em português. Quem fez o projeto precisa saber explicar tudo.
 
+**Situação: projeto fechado para a entrega em 01/01/2027.** A versão 4.3 está publicada. Não mudar nada, nem código, nem textos, nem gravações, sem a pessoa pedir.
+
 ## Regras que não podem ser quebradas
 
 1. Não alterar `dados/original/` nem `dados/rotulagem/minhas_respostas.csv` (o gabarito).
@@ -68,14 +70,13 @@ Este arquivo orienta o Claude Code, que usei para fazer o projeto. Ele fica púb
 
 `agente/` e `testes/`. **Não editar.** Para conferir, compare com os códigos SHA-256 no fim do `RESULTADOS.md`.
 
-## Próximos passos
+## O que fica em aberto
+
+Nada aqui deve ser feito sem a pessoa pedir.
 
 1. **A versão 4.3 não passou por uma prova nova.** Os números que valem são os das provas: 6 de 10 (versão 1), 5 de 10 (versão 3) e 9 de 10 (versão 4.1). A 4.2 corrigiu o caso 8 depois, só com IA falsa: nunca dizer que ela acerta 10 de 10. A 4.3 mudou textos e ganhou o aviso de pedido não entregue, só para a pessoa. A instrução do rascunho também não foi testada com a IA de verdade.
 2. **Exemplos do site:** os 6 estão gravados, com data de 01/01/2027. Gravar de novo só quando a pessoa pedir: `python site/gravar_exemplos.py`.
-3. **Publicar no Vercel**, só quando a pessoa pedir. Pontos a resolver:
-   - criar o banco Upstash Redis e ligar ao projeto;
-   - `GROQ_API_KEY` e `SITE_SEGREDO` nas variáveis de ambiente do Vercel;
-   - conferir no endereço publicado: o contador e o `vercel.json` só foram testados neste computador, com banco falso.
+3. **Site publicado e conferido em 01/01/2027:** as quatro telas, a contagem e o aviso da versão 4.3 funcionam no ar. A conferência não usou a IA de verdade.
 4. **Confirmar com a empresa** as perguntas da seção 5 do `PLANO.md`.
 
 O repositório Git começou em 01/01/2027. Não enviar nada para a internet sem a pessoa pedir.
