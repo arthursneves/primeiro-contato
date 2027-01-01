@@ -36,6 +36,7 @@ function buscar(endereco) {
 // Veio da tela Agente e está guardado só neste navegador, por até 24 horas.
 const CHAVE_DO_CASO = "primeiro-contato:caso-ao-vivo";
 const SELO_AO_VIVO = "Ao vivo, só neste navegador";
+const SELO_RESOLVIDO = "✓ Resolvido: o cliente confirmou";
 let vivo = null;
 
 function lerCasoAoVivo() {
@@ -51,16 +52,55 @@ function apagarCasoAoVivo() {
   try { localStorage.removeItem(CHAVE_DO_CASO); } catch { /* nada a apagar */ }
   vivo = null;
   delete decisoes["ao-vivo"];
-  location.hash = "";
+  if (location.hash) location.hash = "";
+  else mostrarCasoAoVivoNaLista();
 }
 
 function mostrarCasoAoVivoNaLista() {
   $("secao-ao-vivo").hidden = true;
+  $("resolvido-ao-vivo").replaceChildren();
+  $("sem-resolvidos").hidden = dados.resolvidos.length > 0;
   if (!vivo) return;
   try {
+    if (vivo.resolvido) {
+      $("resolvido-ao-vivo").replaceChildren(cartaoResolvido(vivo));
+      $("sem-resolvidos").hidden = true;
+      return;
+    }
     $("lista-ao-vivo").replaceChildren(cartao(vivo, "→"));
     $("secao-ao-vivo").hidden = false;
   } catch { vivo = null; }
+}
+
+// O caso que o cliente confirmou: os selos, o assunto e o que ele escreveu, do começo até a confirmação.
+function cartaoResolvido(c) {
+  const caixa = criar("div", "resolvido");
+  const selos = criar("p", "selos");
+  selos.append(criar("span", "selo fechado", SELO_RESOLVIDO), criar("span", "selo", SELO_AO_VIVO));
+  caixa.append(selos, criar("h3", "", c.titulo), criar("p", "menor", "O cliente escreveu:"),
+    ...c.mensagens.map((m) => criar("p", "citacao", m)),
+    botao("Apagar este caso do navegador", "", apagarCasoAoVivo));
+  return caixa;
+}
+
+// A conversa mudou na aba do Agente: esta tela se atualiza sozinha, sem recarregar.
+function atualizarCasoAoVivo() {
+  const antes = vivo;
+  const agora = lerCasoAoVivo();
+  if (JSON.stringify(antes) === JSON.stringify(agora)) return;
+  vivo = agora;
+  // Uma decisão simulada vale só para o mesmo caso e a mesma ação.
+  if (!antes || !agora || antes.inicio !== agora.inicio || antes.aprovar !== agora.aprovar) delete decisoes["ao-vivo"];
+  mostrarCasoAoVivoNaLista();
+  if ($("tela-caso").hidden || location.hash !== "#ao-vivo") return;
+  if (!$("tela-caso").querySelector("textarea")) { abrirPeloEndereco(); return; }
+  // A pessoa está escrevendo: o texto dela não pode sumir.
+  if (!$("mudou")) {
+    const aviso = criar("p", "recado", "Este caso mudou na outra aba. Volte para a fila para ver a versão nova.");
+    aviso.id = "mudou";
+    aviso.setAttribute("role", "status");
+    $("tela-caso").querySelector("h1").after(aviso);
+  }
 }
 
 // ---------- 1. A lista ----------
@@ -115,8 +155,6 @@ function mostrarFila() {
   }));
   if (!d.gravados) $("sozinho").replaceChildren(criar("p", "", "Ainda sem resultado: gravações pendentes."));
 
-  $("titulo-resolvidos").textContent = d.gravados
-    ? `Casos resolvidos: ${d.resolvidos.length} de ${d.gravados}` : "Casos resolvidos";
   $("resolvidos").replaceChildren(...d.resolvidos.map((t) => criar("li", "", t)));
 
   $("secao-cliente").hidden = !d.aguarda_cliente.length;
@@ -307,7 +345,8 @@ function mostrarMensagem(c, area) {
 // O endereço guarda o caso aberto (/fila#cliente-que-volta). Assim o botão "voltar" do navegador funciona.
 function abrirPeloEndereco() {
   const pediuAoVivo = location.hash === "#ao-vivo";
-  let caso = pediuAoVivo ? vivo : dados.fila.find((c) => "#" + c.id === location.hash);
+  const resolvido = pediuAoVivo && vivo?.resolvido;  // não há mais o que decidir: ele aparece na própria lista
+  let caso = resolvido ? null : pediuAoVivo ? vivo : dados.fila.find((c) => "#" + c.id === location.hash);
   if (caso && pediuAoVivo) {
     try { mostrarCaso(caso); } catch { caso = vivo = null; }  // texto guardado incompleto: volta para a lista
   }
@@ -319,6 +358,13 @@ function abrirPeloEndereco() {
   } else {
     $("recado").textContent = "";
     mostrarFila();
+    if (resolvido && vivo) {
+      // Limpa o #ao-vivo do endereço: se o caso reabrir, clicar nele volta a funcionar.
+      history.replaceState(null, "", location.pathname);
+      $("titulo-resolvidos").focus({ preventScroll: true });
+      $("titulo-resolvidos").scrollIntoView({ block: "start" });
+      return;
+    }
     if (pediuAoVivo) $("recado").textContent = "O caso ao vivo não está mais neste navegador. Os casos gravados continuam abaixo.";
   }
   window.scrollTo(0, 0);
@@ -331,6 +377,8 @@ buscar("/api/fila").then((d) => {
   $("conteudo-fila").hidden = false;
   abrirPeloEndereco();
   window.addEventListener("hashchange", abrirPeloEndereco);
+  window.addEventListener("storage", atualizarCasoAoVivo);  // o navegador avisa quando outra aba muda o caso
+  document.addEventListener("visibilitychange", atualizarCasoAoVivo);  // no celular, a aba parada pode perder o aviso
 }).catch(() => {
   $("conteudo-fila").hidden = true;
   $("recado").className = "aviso-caso";

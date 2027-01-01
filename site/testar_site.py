@@ -341,6 +341,33 @@ class AoVivo(Base):
         e, _ = self.equipe("Agora foi resolvido, obrigada!", conversa=r["conversa"])
         self.assertEqual((e["lugar"], e["agora"], e["caso"]), ("resolvido", "", None))
 
+    def test_caso_resolvido_vai_para_a_tela_com_as_mensagens(self):
+        primeira = next(e for e in gravados() if e["id"] == "cliente-que-volta")["mensagens"][0]
+        e, r = self.equipe(primeira + " Meu CPF é 000.111.222-33.", usar("consultar_politica", categorias=["Avaria ou vazamento"], entendimento="x"))
+        self.assertIsNone(e["resolvido"])  # aberto: ainda não é resolvido
+        self.assertIsNone(self.equipe("ok obrigada", conversa=r["conversa"])[0]["resolvido"])  # agradecer não fecha
+        e, r = self.equipe("Agora foi resolvido, obrigada!", conversa=r["conversa"])
+        self.assertEqual(e["resolvido"]["titulo"], "Avaria ou vazamento")
+        self.assertEqual((len(e["resolvido"]["mensagens"]), e["resolvido"]["mensagens"][-1]), (2, "Agora foi resolvido, obrigada!"))
+        self.assertNotIn("000.111", json.dumps(e))
+        e, _ = self.equipe("Quebrou de novo", conversa=r["conversa"])  # reaberto: volta para a fila
+        self.assertEqual((e["lugar"], e["resolvido"]), ("volta", None))
+
+    def test_reacao_adversa_nunca_aparece_como_resolvida(self):
+        _, r = self.equipe("O perfume do PED-1003 me deu coceira")
+        e, _ = self.equipe("Agora foi resolvido, obrigada!", conversa=r["conversa"])
+        self.assertEqual((e["lugar"], e["resolvido"]), ("reacao", None))
+
+    def test_telas_mostram_o_mesmo_selo_e_a_explicacao(self):
+        fila_js, agente_js, fila_html = [(AQUI / "publico" / n).read_text(encoding="utf-8") for n in ("fila.js", "agente.js", "fila.html")]
+        for codigo in (fila_js, agente_js):
+            self.assertIn('"✓ Resolvido: o cliente confirmou"', codigo)
+        self.assertIn('addEventListener("storage"', fila_js)  # a fila aberta em outra aba se atualiza
+        self.assertNotIn("Casos resolvidos:", fila_js + fila_html)
+        self.assertIn("Nenhum dos seis exemplos gravados inclui a confirmação do cliente.", fila_html)
+        exemplos = json.loads((AQUI / "publico" / "exemplos.json").read_text(encoding="utf-8"))
+        self.assertEqual((len(exemplos), fila.montar_fila(exemplos)["resolvidos"]), (6, []))  # a frase da tela é verdade
+
     def test_agir_sozinho_explica_em_uma_frase(self):
         e = fila.para_a_equipe(self.enviar()[1])
         self.assertEqual((e["lugar"], e["caso"]), ("sozinho", None))

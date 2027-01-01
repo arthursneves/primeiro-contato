@@ -5,6 +5,7 @@ let exemplos = [];
 let ocupado = false;
 let avisoDoDia = ""; // cota acabada ou IA desligada
 let turnos = [];     // respostas do agente nesta conversa, para mostrar os passos de cada uma
+let inicio = 0;       // hora em que esta conversa começou: a Fila usa para saber se é outro caso
 let vez = 0;          // evita que uma resposta atrasada apareça na conversa errada
 
 // Cria um elemento. O texto entra sempre como texto, nunca como código HTML.
@@ -130,13 +131,34 @@ function limpar(selo, classe) {
 // A tela da Fila lê daqui. Nada vai para o servidor.
 const CHAVE_DO_CASO = "primeiro-contato:caso-ao-vivo";
 
+const SELO_RESOLVIDO = "✓ Resolvido: o cliente confirmou";
+
+function guardar(caso) {
+  localStorage.setItem(CHAVE_DO_CASO, JSON.stringify({ ...caso, ao_vivo: true, inicio, guardado_em: Date.now() }));
+}
+
 function guardarCaso(caso) {
   const juntos = {};
   for (const campo of ["alertas", "entendeu", "consultou", "travas"]) {
     const vistos = new Map(turnos.filter((r) => r.equipe).flatMap((r) => r.equipe.dos_passos[campo]).map((x) => [JSON.stringify(x), x]));
     juntos[campo] = [...vistos.values()];
   }
-  localStorage.setItem(CHAVE_DO_CASO, JSON.stringify({ ...caso, ...juntos, ao_vivo: true, guardado_em: Date.now() }));
+  guardar({ ...caso, ...juntos });
+}
+
+// O selo fica logo abaixo da resposta que fechou o caso. Um "valeu" depois não cria outro.
+function mostrarResolvido(resolvido) {
+  if (document.querySelector(".fechou")) return;
+  const quadro = criar("section", "fechou");
+  quadro.setAttribute("role", "status");
+  quadro.append(criar("span", "selo fechado", SELO_RESOLVIDO));
+  $("conversa").append(quadro);
+  if (!resolvido) return;
+  guardar({ ...resolvido, resolvido: true });
+  const link = criar("a", "", "Ver na Fila");
+  link.href = "/fila#ao-vivo";
+  link.target = "_blank";  // em outra aba, para a conversa não se perder
+  quadro.append(link, criar("p", "menor", "Abre em outra aba. O caso fica só neste navegador, por até 24 horas."));
 }
 
 // Se algo falhar aqui, a conversa continua como estava, só sem este quadro ou sem o botão.
@@ -145,7 +167,8 @@ function mostrarAgora(r) {
     document.querySelector(".agora")?.remove();  // só vale o quadro da última mensagem
     const e = r.equipe;
     if (!e) return;
-    if (e.lugar === "resolvido") localStorage.removeItem(CHAVE_DO_CASO);
+    if (e.lugar === "resolvido") { mostrarResolvido(e.resolvido); return; }
+    document.querySelector(".fechou")?.remove();  // o cliente voltou a reclamar: o caso não está mais resolvido
     if (!e.agora) return;
     const quadro = criar("section", "agora");
     quadro.append(criar("h3", "", "O que acontece agora"), criar("p", "", e.agora));
@@ -230,6 +253,7 @@ async function enviar(evento) {
   if (!mensagem) { $("recado").textContent = "Escreva uma mensagem."; return; }
   if (!conversa) {
     novaConversa();
+    inicio = Date.now();
     limpar("Ao vivo", "vivo");
   }
   const minhaVez = vez;

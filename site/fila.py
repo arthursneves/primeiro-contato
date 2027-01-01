@@ -182,7 +182,10 @@ def para_a_equipe(tela):
         if not SEM_RASCUNHO & set(tela["categorias"]):
             caso["sem_rascunho"] = ("Sem rascunho: ao vivo, o site não pede um à IA, para não gastar a cota. "
                                     "Você pode responder do mesmo jeito.")
-    return {"lugar": lugar, "agora": agora, "caso": caso, "dos_passos": dos_passos(tela["passos"], tela["para_a_pessoa"])}
+    resolvido = None
+    if lugar == "resolvido" and tela["para_a_pessoa"]:  # o cliente confirmou: a tela mostra em "Casos resolvidos"
+        resolvido = {"titulo": " e ".join(tela["categorias"]), "mensagens": tela["para_a_pessoa"]["mensagens"]}
+    return {"lugar": lugar, "agora": agora, "caso": caso, "resolvido": resolvido, "dos_passos": dos_passos(tela["passos"], tela["para_a_pessoa"])}
 
 
 def montar_fila(exemplos):

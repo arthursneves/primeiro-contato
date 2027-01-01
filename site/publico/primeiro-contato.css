@@ -171,6 +171,8 @@ textarea { width: 100%; min-height: 96px; font: inherit; color: inherit; padding
 .selo.pendente { background: none; border: 1px dashed var(--texto-2); color: var(--texto-2); }
 .selo.aviso { background: var(--destaque-claro); color: var(--marinho); border: 1px solid var(--destaque); }
 .selo.aviso::before { content: "⚠ "; }
+.selo.fechado { background: var(--marinho); color: #ffffff; }
+.selos { display: flex; flex-wrap: wrap; gap: 6px; }
 
 /* Balões da conversa */
 .fala { max-width: 88%; width: fit-content; padding: 10px 14px; border-radius: 14px; margin: 0 0 14px; white-space: pre-line; scroll-margin-top: 100px; background: #e6edf9; }
@@ -183,6 +185,10 @@ textarea { width: 100%; min-height: 96px; font: inherit; color: inherit; padding
 .atendimento .agora { margin: 0 0 14px; }
 .agora h3 { font-size: 18px; margin-bottom: 4px; }
 .agora > :last-child { margin-bottom: 0; }
+.atendimento .fechou { margin: 0 0 14px; }
+.fechou .selo { margin-right: 10px; }
+.fechou a { display: inline-block; font-weight: 600; }
+.fechou p { margin: 4px 0 0; }
 .botao-comum { display: inline-block; background: var(--marinho); color: #ffffff; font-weight: 600; text-decoration: none; padding: 10px 16px; border-radius: 8px; margin: 2px 0 10px; }
 .botao-comum:hover { background: #1f4596; }
 .selo.ao-vivo { display: table; margin-bottom: 6px; }
@@ -232,6 +238,9 @@ textarea { width: 100%; min-height: 96px; font: inherit; color: inherit; padding
 .caso.volta > strong { background: var(--marinho); color: #ffffff; }
 .caso.aprovacao > strong { background: #b9cdf3; }
 .resolvido { margin-top: 10px; padding: 8px 18px; background: var(--cartao); border: 1px solid var(--linha); border-radius: 12px; }
+.resolvido h3 { margin: 0 0 6px; }
+.resolvido .selos { margin: 6px 0 10px; }
+#titulo-resolvidos { scroll-margin-top: 100px; }
 .nota { margin-top: 36px; }
 
 /* Um caso aberto */
