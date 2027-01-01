@@ -52,13 +52,16 @@ python site/servidor.py --sem-ia
 
 Depois, abra http://localhost:8000. Assim, os exemplos gravados funcionam e a IA ao vivo fica desligada. Para ligar a IA, crie um arquivo `.env` com `GROQ_API_KEY=` e a sua chave do Groq, e rode sem o `--sem-ia`.
 
-Os testes do site usam uma IA falsa e não gastam a cota:
+Os testes do site usam uma IA falsa e um banco falso, e não gastam a cota:
 
 ```
 python site/testar_site.py
+python site/testar_contador.py
 ```
 
 As 181 travas do agente estão nos arquivos `testes/testar_*.py`, e cada um roda do mesmo jeito.
+
+No site publicado, há um limite por dia: 6 mensagens por visitante e 80 chamadas à IA no total. Se a contagem falhar, a IA ao vivo desliga e os exemplos gravados continuam.
 
 ## Limites
 

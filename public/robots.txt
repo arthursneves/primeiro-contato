@@ -1,0 +1,4 @@
+# O Vercel só entrega direto o que está nesta pasta. O resto do site passa por api/index.py.
+# Os buscadores podem abrir as páginas, porque é nelas que está o pedido para não aparecer nas buscas (noindex).
+User-agent: *
+Disallow:

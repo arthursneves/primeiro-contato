@@ -9,7 +9,8 @@ from agente import pedidos  # noqa: E402
 from agente.agente import MAX_PASSOS, PERGUNTAS, atender  # noqa: E402
 from agente.modelo import ErroModelo, chamar_groq  # noqa: E402
 from agente.politica import POLITICA  # noqa: E402
-from protecao import Limites, abrir, assinar  # noqa: E402
+from contador import ErroContador, escolher_limites  # noqa: E402
+from protecao import abrir, assinar  # noqa: E402
 
 MAX_LETRAS = 500       # tamanho máximo da mensagem do visitante
 ESPERA_MAXIMA = 20     # segundos que o site aceita esperar quando o Groq pede uma pausa
@@ -24,11 +25,19 @@ AVISOS = {
     "longa": f"A mensagem pode ter no máximo {MAX_LETRAS} letras.",
 }
 
-limites = Limites()
+limites = escolher_limites()
 
 
 def groq_do_site(mensagens, ferramentas):
     return chamar_groq(mensagens, ferramentas, espera_maxima=ESPERA_MAXIMA)
+
+
+def devolver(visitante):
+    """Devolve a mensagem ao visitante. Se o banco falhar aqui, a conta fica como está."""
+    try:
+        limites.devolver_mensagem(visitante)
+    except ErroContador:
+        pass
 
 
 def para_a_tela(resultado):
@@ -69,8 +78,13 @@ def responder(corpo, visitante, chamar=groq_do_site):
         conversa = abrir(corpo["conversa"])
         if conversa is None:
             return recusar(400, "conversa")
-    if not limites.usar_mensagem(visitante):
-        return recusar(429, "visitante")
+    try:
+        if not limites.usar_mensagem(visitante):
+            return recusar(429, "visitante")
+    except ErroContador:
+        # Sem contar, a IA não pode ser usada. As respostas fixas do código, como a de
+        # reação adversa, não gastam a cota e continuam.
+        chamar = None
 
     problema = []   # por que a IA não respondeu, se for o caso
     primeira = [True]
@@ -82,7 +96,12 @@ def responder(corpo, visitante, chamar=groq_do_site):
             raise ErroModelo("IA desligada")
         # Só começa se couber um atendimento inteiro na cota.
         precisa, primeira[0] = (MAX_PASSOS if primeira[0] else 1), False
-        if not limites.usar_chamada(precisa):
+        try:
+            pode = limites.usar_chamada(precisa)
+        except ErroContador:
+            problema.append("desligada")
+            raise ErroModelo("o contador falhou") from None
+        if not pode:
             problema.append("cota")
             raise ErroModelo("cota do site")
         try:
@@ -91,8 +110,11 @@ def responder(corpo, visitante, chamar=groq_do_site):
             # O Groq diz quantos segundos esperar. Espera longa quer dizer que a cota do dia acabou.
             espera = re.search(r"espera pedida: (\d+)s", str(erro))
             if espera and int(espera[1]) > 120:
-                limites.marcar_esgotada()
                 problema.append("cota")
+                try:
+                    limites.marcar_esgotada()
+                except ErroContador:
+                    pass  # a próxima chamada ao Groq vai avisar de novo
             else:
                 problema.append("ocupada")
             raise
@@ -100,21 +122,27 @@ def responder(corpo, visitante, chamar=groq_do_site):
     try:
         resultado = atender(mensagem, chamar=chamar_com_limite, conversa=conversa)
     except Exception:
-        limites.devolver_mensagem(visitante)
+        devolver(visitante)
         raise
     if problema:  # a IA falhou: a conversa volta ao ponto anterior e o visitante pode tentar de novo
-        limites.devolver_mensagem(visitante)
+        devolver(visitante)
         return recusar(503, problema[0])
 
     tela = para_a_tela(resultado)
     tela["conversa"] = assinar(resultado["conversa"])
-    tela["mensagens_restantes"] = limites.situacao(visitante, MAX_PASSOS)["mensagens_restantes"]
+    try:
+        tela["mensagens_restantes"] = limites.situacao(visitante, MAX_PASSOS)["mensagens_restantes"]
+    except ErroContador:
+        tela["mensagens_restantes"] = None  # a tela não mostra número nenhum
     return 200, tela
 
 
 def estado(visitante, ia_ligada):
     """O que a tela do agente precisa saber ao abrir."""
-    situacao = limites.situacao(visitante, MAX_PASSOS)
+    try:
+        situacao = limites.situacao(visitante, MAX_PASSOS)
+    except ErroContador:  # o banco falhou: a IA ao vivo desliga e os exemplos continuam
+        ia_ligada, situacao = False, {"mensagens_restantes": None, "cota_disponivel": False}
     aviso = ""
     if not ia_ligada:
         aviso = AVISOS["desligada"]

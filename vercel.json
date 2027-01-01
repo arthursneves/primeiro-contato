@@ -1,0 +1,12 @@
+{
+  "framework": null,
+  "outputDirectory": "public",
+  "functions": {
+    "api/index.py": {
+      "excludeFiles": "{dados/**,testes/**,*.md}"
+    }
+  },
+  "rewrites": [
+    { "source": "/(.*)", "destination": "/api/index?caminho=$1" }
+  ]
+}

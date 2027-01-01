@@ -170,6 +170,7 @@ function novaConversa() {
 }
 
 function mostrarRestantes(n) {
+  if (n === null) { $("restantes").textContent = ""; return; } // o servidor não conseguiu contar
   $("restantes").textContent = n === 1 ? "Resta 1 mensagem hoje" : `Restam ${n} mensagens hoje`;
 }
 

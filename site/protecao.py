@@ -1,7 +1,7 @@
 """Proteções do site: memória assinada e limites de uso.
 
-As contagens ficam na memória do servidor e zeram quando ele reinicia.
-Isso basta para rodar no computador. No Vercel, será preciso um banco pequeno.
+Aqui as contagens ficam na memória do servidor e zeram quando ele reinicia.
+Isso basta para rodar no computador. No Vercel, quem conta é o contador.py, em um banco.
 """
 import base64
 import hashlib

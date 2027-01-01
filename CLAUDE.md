@@ -31,7 +31,9 @@ Este arquivo orienta o Claude Code, que usei para fazer o projeto. Ele fica púb
 | `testes/prova_final.py` | Prova da versão 1, já executada: 6 de 10. Não rodar inteira de novo |
 | `testes/prova_v3.md`, `testes/prova_v3.py` | Prova da versão 3, já executada: 5 de 10, com falha grave no caso 10. Só aceita a versão 3 |
 | `testes/prova_v4.md`, `testes/prova_v4.py` | Prova da versão 4.1, já executada: 9 de 10, com falha de segurança no caso 8. Só aceita a versão 4.1 |
-| `site/` | Site local: `python site/servidor.py --sem-ia` (sem gastar o Groq). Testes em `site/testar_site.py` |
+| `site/` | Site local: `python site/servidor.py --sem-ia` (sem gastar o Groq). Testes em `site/testar_site.py` e `site/testar_contador.py` |
+| `api/index.py`, `vercel.json`, `public/` | Entrada do site no Vercel. Usa o mesmo `site/servidor.py` |
+| `site/contador.py` | Contagem no Upstash Redis, usada só no Vercel. Se o banco falhar, a IA ao vivo desliga |
 | `dados/original/` | Dados corretos. **Não usar** o `dados/mensagens.csv`, que tem um caractere alterado |
 | `dados/rotulagem/` | Ferramenta de classificação, gabarito e observações |
 | `dados/analise/` | Script dos totais e a classificação das 4.000 conversas |
@@ -67,8 +69,9 @@ Este arquivo orienta o Claude Code, que usei para fazer o projeto. Ele fica púb
 1. **A versão 4.2 não passou por uma prova nova.** Os números que valem são os das provas: 6 de 10 (versão 1), 5 de 10 (versão 3) e 9 de 10 (versão 4.1). A 4.2 corrigiu o caso 8 depois, só com IA falsa: nunca dizer que ela acerta 10 de 10. A instrução do rascunho também não foi testada com a IA de verdade.
 2. **Exemplos do site:** os 6 estão gravados, com data de 01/01/2027. Gravar de novo só quando a pessoa pedir: `python site/gravar_exemplos.py`.
 3. **Publicar no Vercel**, só quando a pessoa pedir. Pontos a resolver:
-   - contagem por visitante e por dia em um banco pequeno (hoje fica na memória e zera);
+   - criar o banco Upstash Redis e ligar ao projeto;
    - `GROQ_API_KEY` e `SITE_SEGREDO` nas variáveis de ambiente do Vercel;
+   - conferir no endereço publicado: o contador e o `vercel.json` só foram testados neste computador, com banco falso.
 4. **Confirmar com a empresa** as perguntas da seção 5 do `PLANO.md`.
 
 O repositório Git começou em 01/01/2027. Não enviar nada para a internet sem a pessoa pedir.
