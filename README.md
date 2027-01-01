@@ -63,7 +63,7 @@ python site/testar_contador.py
 
 As 199 travas do agente estão nos arquivos `testes/testar_*.py`, e cada um roda do mesmo jeito.
 
-No site publicado, há um limite por dia: 6 mensagens por visitante e 80 chamadas à IA no total. Se a contagem falhar, a IA ao vivo desliga e os exemplos gravados continuam.
+No site publicado, há um limite por dia: 15 mensagens por visitante e 80 chamadas à IA no total. Se a contagem falhar, a IA ao vivo desliga e os exemplos gravados continuam.
 
 ## Limites
 

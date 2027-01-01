@@ -64,7 +64,7 @@ class Conversa(Base):
         codigo, r = self.enviar()
         self.assertEqual(codigo, 200)
         self.assertEqual({"entendeu", "consultou", "fez"}, {p["tipo"] for p in r["passos"]})
-        self.assertEqual(r["mensagens_restantes"], 5)
+        self.assertEqual(r["mensagens_restantes"], 14)
 
     def test_memoria_continua_a_conversa(self):
         _, r1 = self.enviar("Não reconheço essa cobrança", chamar=proibido)
@@ -139,7 +139,7 @@ class Limite(Base):
     def test_pausa_curta_nao_encerra_o_dia_nem_cobra_o_visitante(self):
         _, r = self.enviar(chamar=ia_com_erro("limite do plano grátis atingido (espera pedida: 40s)"))
         self.assertEqual(r["motivo"], "ocupada")
-        self.assertEqual(self.enviar()[1]["mensagens_restantes"], 5)
+        self.assertEqual(self.enviar()[1]["mensagens_restantes"], 14)
 
     def test_mensagem_vazia_ou_longa(self):
         for mensagem in ("", "   ", None, 5, "a" * 501):

@@ -13,7 +13,7 @@ import threading
 import time
 from datetime import datetime, timezone
 
-MENSAGENS_POR_VISITANTE = 6   # por dia
+MENSAGENS_POR_VISITANTE = 15  # por dia e por conexão: várias pessoas podem usar a mesma rede
 CHAMADAS_POR_DIA = 80         # o plano grátis dá 100; sobra uma folga
 VALIDADE = 2 * 60 * 60        # a conversa vale por 2 horas
 

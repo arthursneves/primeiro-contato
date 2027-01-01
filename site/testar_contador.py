@@ -77,8 +77,8 @@ class Base(unittest.TestCase):
 
 
 class Contagem(Base):
-    def test_seis_mensagens_por_visitante(self):
-        for restam in (5, 4, 3, 2, 1, 0):
+    def test_quinze_mensagens_por_visitante(self):
+        for restam in range(14, -1, -1):  # 14, 13... até 0
             codigo, r = self.enviar()
             self.assertEqual((codigo, r["mensagens_restantes"]), (200, restam))
         self.assertEqual(self.enviar(chamar=proibido)[0], 429)
@@ -95,7 +95,7 @@ class Contagem(Base):
 
     def test_varias_copias_do_site_nao_passam_do_limite(self):
         copias = [contador.LimitesNoBanco(self.banco) for _ in range(20)]
-        self.assertEqual(sum(ao_mesmo_tempo(lambda: copias.pop().usar_mensagem("a"), 20)), 6)
+        self.assertEqual(sum(ao_mesmo_tempo(lambda: copias.pop().usar_mensagem("a"), 20)), 15)
         self.assertEqual(sum(ao_mesmo_tempo(self.limites.usar_chamada, 120)), 80)
         self.assertEqual(self.banco.dados[self.limites._nomes()[1]], 80)  # as recusadas foram desfeitas
 
@@ -106,9 +106,9 @@ class Contagem(Base):
 
     def test_falha_da_ia_devolve_a_mensagem(self):
         self.enviar(chamar=ia_com_erro("fora do ar"))
-        self.assertEqual(self.enviar()[1]["mensagens_restantes"], 5)
+        self.assertEqual(self.enviar()[1]["mensagens_restantes"], 14)
         self.limites.devolver_mensagem("outro")  # devolver sem ter usado não dá mensagem extra
-        self.assertEqual(self.limites.situacao("outro", 1)["mensagens_restantes"], 6)
+        self.assertEqual(self.limites.situacao("outro", 1)["mensagens_restantes"], 15)
 
     def test_banco_nao_guarda_o_endereco_e_apaga_no_dia_seguinte(self):
         self.enviar(visitante="203.0.113.7")
