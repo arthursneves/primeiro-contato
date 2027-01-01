@@ -412,6 +412,47 @@ class AoVivo(Base):
             html = self.ler(tela + ".html")
             self.assertLess(html.index("/casos.js"), html.index(f"/{tela}.js"))  # precisa vir antes
 
+    def test_desenho_dos_passos_fica_em_um_lugar_so(self):
+        passos, telas = self.ler("passos.js"), {t: self.ler(t + ".js") for t in ("fila", "agente")}
+        for tela, codigo in telas.items():
+            html = self.ler(tela + ".html")
+            self.assertLess(html.index("/passos.js"), html.index(f"/{tela}.js"))  # precisa vir antes
+            for nome in re.findall(r"^function (\w+)", passos, re.M):
+                self.assertNotIn(f"function {nome}(", codigo)  # nada copiado
+            for linha in ("linhaEntendeu", "linhaConsultou", "linhaFez", "linhaPessoa", "linhaTravas"):
+                self.assertIn(linha + "(", codigo)
+        self.assertNotIn("fetch", passos)
+
+    def test_fila_mostra_o_que_o_agente_fez_so_onde_faltava(self):
+        codigo = self.ler("fila.js")
+
+        def funcao(nome):
+            return re.search(rf"\nfunction {nome}\(.*?\n}}\n", codigo, re.S)[0]
+        self.assertIn('parte("O que o agente fez", "", ...oQueOAgenteFez(c))', funcao("mostrarCasoSimples"))
+        resolvido = funcao("cartaoResolvido")
+        self.assertIn('fez = criar("details")', resolvido)  # fechado: só abre com um clique
+        self.assertNotIn(".open", resolvido)
+        self.assertIn('"Ver o que o agente fez"), ...oQueOAgenteFez(c)', resolvido)
+        self.assertNotIn("oQueOAgenteFez", funcao("mostrarCaso"))  # quem precisa de uma pessoa já mostra tudo
+        for titulo in ("Regra aplicada", "O que o código garantiu"):
+            self.assertIn(titulo, funcao("passosDaMensagem"))
+
+    def test_passos_guardados_bastam_para_a_fila(self):
+        # A tela separa a regra pelo começo do texto, "Regras: ". Se o agente mudar isso, este teste avisa.
+        categoria = "Atraso na entrega"
+        e, atraso = self.equipe("O PED-1002 está atrasado", usar("consultar_politica", categorias=[categoria], entendimento="x"),
+                                usar("registrar_acao", categoria=categoria, numero_pedido="PED-1002", motivo="x"), {"content": "ok"})
+        self.assertEqual(e["lugar"], "sozinho")
+        avaria = self.avaria()[1]
+        for r, regra, status in ((atraso, "Regras: Atraso na entrega → sozinho", "feita"),
+                                 (avaria, "Regras: Avaria ou vazamento → com aprovação", "aguardando aprovação")):
+            self.assertIn(regra, [p["texto"] for p in r["passos"] if p["tipo"] == "consultou"])
+            self.assertEqual([a["status"] for a in r["acoes"]], [status])
+            e, fim = self.equipe("Deu certo!", conversa=r["conversa"])
+            self.assertEqual(e["lugar"], "resolvido")
+            self.assertEqual([p["tipo"] for p in fim["passos"]], ["entendeu"])  # a segunda mensagem tem os próprios passos
+            self.assertTrue(fim["acoes"][0]["anterior"])  # a tela diz que a ação é da mensagem anterior
+
     def test_etiquetas_dizem_quem_ve(self):
         for tela, etiquetas in (("agente", ["O que o cliente vê", "Bastidores: o cliente não vê"]), ("fila", ["O que o atendente vê"]),
                                 ("index", ["O que a liderança vê"])):

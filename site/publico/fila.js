@@ -3,14 +3,6 @@ const $ = (id) => document.getElementById(id);
 let dados = null;
 const decisoes = {};  // por caso: { acao, motivo, envio, resposta }
 
-// Cria um elemento. O texto entra sempre como texto, nunca como código HTML.
-function criar(tipo, classe, texto) {
-  const e = document.createElement(tipo);
-  if (classe) e.className = classe;
-  if (texto !== undefined) e.textContent = texto;
-  return e;
-}
-
 function lista(textos) {
   const ul = criar("ul");
   textos.forEach((t) => ul.append(criar("li", "", t)));
@@ -67,6 +59,31 @@ function conversaInteira(c) {
   });
 }
 
+// O que o agente fez em cada mensagem, com os passos guardados no caso. O desenho é o da tela Agente (passos.js).
+// Na tela Agente, a regra aparece dentro de "Consultou". Aqui ela tem uma linha própria.
+function passosDaMensagem(r) {
+  const REGRAS = "Regras: ";
+  const consultou = passosDoTipo(r, "consultou");
+  const regras = consultou.filter(([texto]) => texto.startsWith(REGRAS)).map(([texto]) => [texto.slice(REGRAS.length), "Nível do caso: " + r.nivel]);
+  return listaDePassos([
+    linhaEntendeu(r),
+    linhaConsultou(consultou.filter(([texto]) => !texto.startsWith(REGRAS))),
+    linhaDoPasso("Regra aplicada", ouNada(regras, "Nenhuma regra nova nesta mensagem")),
+    linhaFez(r),
+    ...(r.encaminhamento ? [linhaPessoa(r)] : []),  // sem isto, pareceria que o agente não fez nada
+    linhaTravas(r, "O que o código garantiu")]);
+}
+
+function oQueOAgenteFez(c) {
+  try {
+    return c.turnos.flatMap((t, i) => [
+      ...(c.turnos.length > 1 ? [criar("p", "qual-mensagem", `Mensagem ${i + 1}: "${t.cliente}"`)] : []),
+      passosDaMensagem(t.r)]);
+  } catch {  // passos estragados no navegador: o resto do caso continua aparecendo
+    return [criar("p", "menor", "Não consegui mostrar os passos deste caso.")];
+  }
+}
+
 // Um caso estragado não pode impedir os outros de aparecer.
 function desenhar(casos, comoDesenhar) {
   return casos.flatMap((c, i) => {
@@ -93,7 +110,7 @@ $("apagar-todos").addEventListener("click", () => {
   else $("apagar-todos").textContent = confirmar;
 });
 
-// O caso que o cliente confirmou: os selos, o assunto e a conversa.
+// O caso que o cliente confirmou: os selos, o assunto, a conversa e o que o agente fez.
 function cartaoResolvido(c) {
   const caixa = criar("div", "resolvido");
   caixa.id = "caso-" + c.id;
@@ -101,8 +118,10 @@ function cartaoResolvido(c) {
   selos.append(criar("span", "selo fechado", SELO_RESOLVIDO), criar("span", "selo", SELO_AO_VIVO));
   const conversa = criar("details");
   conversa.append(criar("summary", "", "Ver a conversa inteira"), ...conversaInteira(c));
+  const fez = criar("details");
+  fez.append(criar("summary", "", "Ver o que o agente fez"), ...oQueOAgenteFez(c));
   caixa.append(selos, criar("h3", "", c.titulo), ...c.alertas.map(([, texto]) => criar("p", "aviso-caso", texto)),
-    criar("p", "menor", "O cliente escreveu:"), ...c.mensagens.map((m) => criar("p", "citacao", m)), conversa, acoesDoCaso(c));
+    criar("p", "menor", "O cliente escreveu:"), ...c.mensagens.map((m) => criar("p", "citacao", m)), conversa, fez, acoesDoCaso(c));
   return caixa;
 }
 
@@ -212,12 +231,18 @@ function comExplicacao(itens) {
   });
 }
 
-// Um caso ao vivo que não precisa de uma pessoa: só a conversa e o porquê.
+// Um caso ao vivo que não precisa de uma pessoa: a conversa e o que o agente fez, lado a lado no computador.
 function mostrarCasoSimples(c, voltar) {
   const titulo = criar("h1", "", `Seu caso: ${c.titulo}`);
   titulo.tabIndex = -1;
+  const grade = criar("div", "grade-caso");
+  const esquerda = criar("div");
+  const direita = criar("div");
+  esquerda.append(parte("A conversa inteira", "", ...conversaInteira(c)));
+  direita.append(parte("O que o agente fez", "", ...oQueOAgenteFez(c)));
+  grade.append(esquerda, direita);
   $("tela-caso").replaceChildren(criar("p", "visao", "O que o atendente vê"), voltar, criar("span", "selo ao-vivo", SELO_AO_VIVO), titulo,
-    criar("p", "menor", c.porque), acoesDoCaso(c), parte("A conversa inteira", "", ...conversaInteira(c)));
+    criar("p", "menor", c.porque), acoesDoCaso(c), grade);
 }
 
 function mostrarCaso(c) {

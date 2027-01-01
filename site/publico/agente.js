@@ -9,14 +9,6 @@ let atual = null;     // o caso desta conversa: { id, inicio, guardado_em }
 let semCaso = false;  // o endereço pediu um caso que não está mais aqui
 let vez = 0;          // evita que uma resposta atrasada apareça na conversa errada
 
-// Cria um elemento. O texto entra sempre como texto, nunca como código HTML.
-function criar(tipo, classe, texto) {
-  const e = document.createElement(tipo);
-  if (classe) e.className = classe;
-  if (texto !== undefined) e.textContent = texto;
-  return e;
-}
-
 // Busca os dados no servidor. Desiste depois de 20 segundos e trata resposta de erro como falha.
 function buscar(endereco) {
   return fetch(endereco, { signal: AbortSignal.timeout(20000) }).then((r) => {
@@ -32,36 +24,8 @@ function fala(quem, texto) {
 }
 
 // ---------- Os passos do atendimento ----------
-function linhaDoPasso(titulo, itens) {
-  const li = criar("li");
-  const conteudo = criar("div");
-  for (const [texto, porque] of itens) {
-    const p = criar("p", "", texto);
-    if (porque) p.append(criar("small", "", porque));
-    conteudo.append(p);
-  }
-  li.append(criar("strong", "", titulo), conteudo);
-  return li;
-}
-
+// As linhas que a Fila também mostra vêm de passos.js.
 function mostrarPassos(r) {
-  const doTipo = (tipo) => r.passos.filter((p) => p.tipo === tipo).map((p) => [p.texto, p.porque]);
-  const ouNada = (itens, texto) => (itens.length ? itens : [[texto, ""]]);
-
-  const fez = r.acoes.map((a) => [
-    `${a.acao}${a.pedido ? ` (${a.pedido})` : ""}: ${a.status} (simulada)`,
-    [a.conferir && "Uma pessoa precisa conferir: " + a.conferir, a.anterior && "Registrada em mensagem anterior"]
-      .filter(Boolean).join(". ")]);
-
-  let pessoa;
-  if (r.encaminhamento) {
-    pessoa = [[`Sim, com prioridade ${r.encaminhamento.prioridade}`, "Por quê: " + r.encaminhamento.motivo]];
-  } else if (r.acoes.some((a) => a.status === "aguardando aprovação")) {
-    pessoa = [["Só para aprovar", "O agente preparou a ação, mas uma pessoa precisa aprovar antes de qualquer mudança."]];
-  } else {
-    pessoa = [["Não nesta mensagem", r.para_a_pessoa ? "O caso foi enviado para a equipe analisar, com a mensagem do cliente." : ""]];
-  }
-
   const p = r.para_a_pessoa;
   const recebe = p ? [linhaDoPasso("O que a pessoa recebe", [
     ...[...(p.conferir_acao || []), ...(p.conferir_pedido || [])].map((a) => ["⚠ " + a, ""]),  // as gravações antigas não têm este campo
@@ -84,18 +48,16 @@ function mostrarPassos(r) {
     : r.acoes.some((a) => a.status === "feita") && !r.encaminhamento
       ? [linhaDoPasso("Situação do caso", [["O agente agiu sozinho", "Isso não quer dizer que o caso foi resolvido: só o cliente pode confirmar."]])] : [];
 
-  const lista = criar("ol", "passos");
-  lista.append(
-    linhaDoPasso("Entendeu", ouNada(doTipo("entendeu"), "Nenhum assunto novo nesta mensagem")),
-    linhaDoPasso("Consultou", ouNada(doTipo("consultou"), "Nada nesta mensagem")),
-    linhaDoPasso("Fez", ouNada(fez, "Nenhuma ação")),
-    linhaDoPasso("Chamou uma pessoa?", pessoa),
+  return listaDePassos([
+    linhaEntendeu(r),
+    linhaConsultou(passosDoTipo(r, "consultou")),
+    linhaFez(r),
+    linhaPessoa(r),
     ...recebe,
     ...resumo,
     ...caso,
-    linhaDoPasso("Travas do código", ouNada(doTipo("trava"), "Nenhuma trava foi acionada")),
-    linhaDoPasso("Nível", [[r.nivel + (r.encaminhamento && r.nivel === "sozinho" ? " pelo assunto, mas uma pessoa assumiu" : ""), `Chamadas à IA nesta mensagem: ${r.chamadas_ao_modelo}`]]));
-  return lista;
+    linhaTravas(r, "Travas do código"),
+    linhaDoPasso("Nível", [[r.nivel + (r.encaminhamento && r.nivel === "sozinho" ? " pelo assunto, mas uma pessoa assumiu" : ""), `Chamadas à IA nesta mensagem: ${r.chamadas_ao_modelo}`]])]);
 }
 
 // Os passos ficam ao lado da conversa no computador e abaixo dela no celular.

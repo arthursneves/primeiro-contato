@@ -223,6 +223,8 @@ textarea { width: 100%; min-height: 96px; font: inherit; color: inherit; padding
 .passos > li > strong { font-size: 15px; color: var(--link); }
 .passos p { margin: 0 0 4px; line-height: 1.4; }
 .passos small { display: block; font-size: 15px; color: var(--texto-2); }
+p.qual-mensagem { margin: 0 0 8px; font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
+.passos + .qual-mensagem { margin-top: 20px; }
 #pedidos td:first-child { white-space: nowrap; }
 
 /* Fila: o número e a cor do bloco mostram a prioridade de longe */
