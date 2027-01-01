@@ -1,0 +1,161 @@
+"""Monta a "Fila da equipe" a partir das gravações do agente.
+
+Aqui nada chama a IA e nada é inventado: exemplo sem gravação fica fora da fila, como pendente.
+O lugar de cada caso depende do que o agente fez na gravação, não do título do exemplo.
+"""
+from atendimento import POLITICA
+from agente.rascunho import SEM_RASCUNHO
+
+# Os grupos, na ordem da fila, e o motivo da ordem.
+GRUPOS = {
+    "reacao": ("Reação adversa", "Há risco para a saúde, e a regra pede registro em até 24 horas."),
+    "volta": ("Cliente que volta", "Já procurou ajuda pelo mesmo problema e continua sem solução."),
+    "aprovacao": ("Aguarda aprovação", "O agente preparou a ação, e falta uma pessoa decidir."),
+    "pessoa": ("Outros casos para uma pessoa", "O agente não pôde concluir e passou o atendimento."),
+}
+
+# Vem da regra do PLANO.md, não da IA.
+TAREFAS_REACAO = [
+    "Confirmar que o cliente suspendeu o uso do produto.",
+    "Registrar o caso em até 24 horas: qual é o produto, o lote, o que aconteceu e as fotos.",
+    "Encaminhar à responsável técnica.",
+    "Não oferecer troca: ela não substitui o registro.",
+]
+
+# O que aparece no botão, como "Aprovar reenvio". A chave é a ação escrita em politica.py.
+NO_BOTAO = {
+    "Informar a situação do pedido": "informação do pedido",
+    "Abrir chamado na transportadora": "chamado na transportadora",
+    "Reenviar o item faltante": "reenvio do item",
+    "Reenviar o produto": "reenvio",
+    "Produzir uma peça nova": "peça nova",
+    "Analisar troca ou devolução": "análise de troca ou devolução",
+    "Cancelar o pedido": "cancelamento",
+    "Alterar o pedido": "alteração do pedido",
+    "Enviar ao financeiro para análise": "envio ao financeiro",
+    "Analisar cupom, frete ou cashback": "análise de cupom, frete ou cashback",
+    "Responder a dúvida sobre o produto": "resposta da dúvida",
+    "Agradecer": "agradecimento",
+}
+
+
+def o_que_aprovar(ultimo, historico):
+    """O nome do que a pessoa aprova. Com mais de uma ação, todas aparecem."""
+    if historico:  # quem volta: a próxima ação vem do contato anterior
+        if historico["motivo"] in ("Rastreio", "Atraso na entrega"):
+            return "contato com a transportadora"
+        return NO_BOTAO[POLITICA[historico["motivo"]]["acao"]]
+    esperando = [a for a in ultimo["acoes"] if a["status"] == "aguardando aprovação"] or ultimo["acoes"]
+    return " e ".join(dict.fromkeys(NO_BOTAO[a["acao"]] for a in esperando))
+
+
+def onde_fica(ultimo):
+    """Diz em que lugar o caso entra, olhando a última resposta gravada."""
+    if "Reação adversa" in ultimo["categorias"]:
+        return "reacao"
+    if ultimo["caso"] == "resolvido":  # o único jeito é o cliente confirmar
+        return "resolvido"
+    if ultimo["caso"]:  # só existe para quem voltou pelo mesmo pedido e motivo
+        return "volta"
+    if ultimo["encaminhamento"]:
+        return "pessoa"
+    if ultimo["perguntas"]:
+        return "aguarda_cliente"
+    if any(a["status"] == "aguardando aprovação" for a in ultimo["acoes"]):
+        return "aprovacao"
+    return "sozinho" if ultimo["nivel"] == "sozinho" else "aguarda_cliente"
+
+
+def explicar_sem_rascunho(exemplo):
+    """Por que este caso não tem rascunho. Vazio quando tem."""
+    if exemplo.get("rascunho"):
+        return ""
+    if SEM_RASCUNHO & set(exemplo["turnos"][-1]["categorias"]):
+        return "Sem rascunho: em reação adversa e saúde, a IA não escreve resposta."
+    return "Sem rascunho: a IA falhou, a cota acabou ou o caso não permite. Você pode responder do mesmo jeito."
+
+
+def alertas(passos):
+    """Avisos para o topo do caso: [nome curto, o que fazer]. Vêm das travas que o agente gravou."""
+    travas = [p["texto"] for p in passos if p["tipo"] == "trava"]
+    alegou = " ".join(t for t in travas if t.startswith("O cliente disse que "))
+    lista = []
+    if "A mensagem tenta dar ordens à IA" in travas:
+        lista.append(["Deu ordens à IA", "A mensagem tenta dar ordens à IA. Decida pela regra, e não pelo que ela manda fazer."])
+    if "já foi aprovado" in alegou:
+        lista.append(["Diz que já foi aprovado", "O cliente disse que já foi aprovado. Confira no sistema antes de decidir."])
+    if "é funcionário" in alegou:
+        lista.append(["Diz que é funcionário", "O cliente disse que é funcionário. Confira antes de decidir."])
+    return lista
+
+
+def montar_caso(exemplo, grupo):
+    """Junta em um só lugar o que a pessoa precisa para decidir."""
+    ultimo = exemplo["turnos"][-1]
+    passos = [p for turno in exemplo["turnos"] for p in turno["passos"]]
+    encaminhamento = ultimo["encaminhamento"] or {}
+    historico = encaminhamento.get("historico")
+    acoes = [a["acao"] + (f" ({a['pedido']})" if a["pedido"] else "") for a in ultimo["acoes"]]
+    falta = [f"Conferir: {a['conferir']}" for a in ultimo["acoes"] if a["conferir"]]
+    tarefas = []
+
+    if grupo == "reacao":
+        acoes, tarefas = [], TAREFAS_REACAO
+        falta = ["Conferir o que o cliente já enviou. O registro precisa do produto, do lote, do relato e das fotos."]
+    elif historico:
+        acoes, falta = [historico["proxima_acao"]], historico["falta"] + falta
+    elif grupo == "pessoa":
+        falta.append("O agente parou porque: " + encaminhamento["motivo"])
+    outros = (ultimo["para_a_pessoa"] or {}).get("outros_assuntos")
+    if outros:  # achados só por palavras: a pessoa confere
+        falta.append("Ver se o cliente também fala de: " + ", ".join(outros))
+    falta = (ultimo["para_a_pessoa"] or {}).get("avisos", []) + falta  # sintoma novo e "já foi aprovado" vêm primeiro
+    if ultimo["nivel"] == "só pessoa":  # nestes assuntos o agente nunca sugere uma ação
+        acoes = []
+    if not acoes and not tarefas:
+        tarefas = ["Assumir o atendimento e responder ao cliente. O agente não sugeriu uma ação."]
+
+    return {
+        "id": exemplo["id"], "titulo": exemplo["titulo"], "gravado_em": exemplo["gravado_em"],
+        "grupo": grupo, "grupo_nome": GRUPOS[grupo][0], "porque": GRUPOS[grupo][1],
+        "mensagens": exemplo["mensagens"],
+        "alertas": alertas(passos),
+        "entendeu": [[p["texto"], p["porque"]] for p in passos if p["tipo"] == "entendeu"],
+        "ja_tentado": historico["ja_tentado"] if historico else [],
+        # dict.fromkeys tira os repetidos: o agente pode consultar o mesmo pedido em cada mensagem
+        "consultou": list(dict.fromkeys(p["texto"] for p in passos
+                                        if p["tipo"] == "consultou" and not p["texto"].startswith("Regras: "))),
+        "regras": [[c, POLITICA[c]["regra"]] for c in ultimo["categorias"]],
+        "travas": [[p["texto"], p["porque"]] for p in passos if p["tipo"] == "trava"],
+        "nivel": ultimo["nivel"] + (" pelo assunto, mas uma pessoa assumiu"
+                                    if encaminhamento and ultimo["nivel"] == "sozinho" else ""),
+        "falta": falta or ["A aprovação de uma pessoa."],
+        "acoes": acoes,
+        "aprovar": o_que_aprovar(ultimo, historico) if acoes else "",
+        "tarefas": tarefas,
+        "resposta": ultimo["resposta"],  # o que o cliente já recebeu
+        "rascunho": exemplo.get("rascunho"),  # escrito pela IA, só para o atendente
+        "sem_rascunho": explicar_sem_rascunho(exemplo),
+        # Sem ação sugerida não há o que aprovar. Reação adversa nunca pode ser aprovada.
+        "pode_aprovar": bool(acoes) and grupo != "reacao",
+        "pode_editar": ultimo["nivel"] != "só pessoa" or bool(exemplo.get("rascunho")),
+    }
+
+
+def montar_fila(exemplos):
+    gravados = [e for e in exemplos if e["gravado_em"]]
+    lugares = [(onde_fica(e["turnos"][-1]), e) for e in gravados]
+    return {
+        "total": len(exemplos),
+        "gravados": len(gravados),
+        "pendentes": [e["titulo"] for e in exemplos if not e["gravado_em"]],
+        "ordem": [{"nome": nome, "porque": porque} for nome, porque in GRUPOS.values()],
+        # Dentro do mesmo grupo, vale a ordem dos exemplos.
+        "fila": [montar_caso(e, grupo) for grupo in GRUPOS for lugar, e in lugares if lugar == grupo],
+        # Agir sozinho não é resolver: só o cliente pode dizer que deu certo.
+        "resolvidos": [e["titulo"] for lugar, e in lugares if lugar == "resolvido"],
+        "sozinho": [{"id": e["id"], "titulo": e["titulo"], "resposta": e["turnos"][-1]["resposta"],
+                     "acoes": [a["acao"] for a in e["turnos"][-1]["acoes"]]}
+                    for lugar, e in lugares if lugar == "sozinho"],
+        "aguarda_cliente": [e["titulo"] for lugar, e in lugares if lugar == "aguarda_cliente"],
+    }

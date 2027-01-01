@@ -1,0 +1,16 @@
+# Dados do desafio (não publicar)
+dados/
+
+# Arquivos compactados
+*.zip
+
+# Variáveis de ambiente e senhas
+.env
+.env.*
+*.env
+
+# Arquivos que o Python cria sozinho
+__pycache__/
+
+# Ajustes do editor deste computador
+.vscode/

@@ -1,0 +1,28 @@
+{
+  "explicacao": "Só totais. Conversas da amostra, na ordem WhatsApp, e-mail e Reclame Aqui. O custo em 90 dias é calculado: conversas x custo do canal x 3.",
+  "custo_por_conversa": [4.8, 7.2, 42],
+  "fator": 3,
+  "motivos": [
+    {"nome": "Rastreio", "conversas": [607, 188, 76]},
+    {"nome": "Atraso na entrega", "conversas": [307, 97, 94]},
+    {"nome": "Item ou brinde faltando", "conversas": [298, 95, 36]},
+    {"nome": "Pagamento ou cobrança", "conversas": [149, 42, 54]},
+    {"nome": "Insatisfação, troca ou devolução", "conversas": [208, 59, 32]},
+    {"nome": "Avaria ou vazamento", "conversas": [209, 77, 27]},
+    {"nome": "Sem mensagem do cliente", "conversas": [459, 0, 0]},
+    {"nome": "Cancelamento ou arrependimento", "conversas": [162, 37, 22]},
+    {"nome": "Dúvida sobre produto", "conversas": [147, 48, 19]},
+    {"nome": "Cupom, frete ou cashback", "conversas": [96, 25, 16]},
+    {"nome": "Erro de personalização", "conversas": [75, 24, 11]},
+    {"nome": "Alteração do pedido", "conversas": [86, 26, 9]},
+    {"nome": "Reação adversa", "conversas": [26, 8, 6]},
+    {"nome": "Elogio ou agradecimento", "conversas": [31, 7, 5]}
+  ],
+  "voltas": [
+    {"nome": "Rastreio", "conversas": 242},
+    {"nome": "Atraso na entrega", "conversas": 131},
+    {"nome": "Item ou brinde faltando", "conversas": 124},
+    {"nome": "Avaria ou vazamento", "conversas": 99},
+    {"nome": "Pagamento ou cobrança", "conversas": 77}
+  ]
+}

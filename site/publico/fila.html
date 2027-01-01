@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Volta Zero | Fila da equipe: o que precisa de uma pessoa</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/volta-zero.css">
+</head>
+<body>
+<div class="aviso-topo"><div class="largura">Projeto de processo seletivo. Não é um site oficial.</div></div>
+<header><div class="largura">
+<a class="marca" href="/"><b>Volta Zero</b><span>Para o cliente não precisar voltar pelo mesmo problema</span></a>
+<nav aria-label="Principal">
+  <a href="/">Painel</a><a href="/fila" aria-current="page">Fila da equipe</a><a href="/agente">Agente</a><a href="/como-foi-feito">Como foi feito</a>
+</nav></div></header>
+
+<main>
+  <div id="tela-fila">
+  <div class="topo-pagina"><div class="largura">
+    <h1>O que precisa de uma pessoa, em ordem</h1>
+    <p class="abertura">O agente organiza cada caso para o atendente decidir. Os casos são fictícios e os resultados vêm só de gravações reais do agente.</p>
+  </div></div>
+  <div class="largura">
+    <p class="recado" id="recado" role="status"></p>
+
+    <section>
+      <h2>Casos na fila</h2>
+      <ol class="fila" id="fila"></ol>
+      <details id="ordem-caixa"><summary>Por que esta ordem</summary><ol id="ordem"></ol></details>
+    </section>
+
+    <section>
+      <h2 id="titulo-sozinho">O agente agiu sozinho</h2>
+      <p class="menor">Quer dizer que ele respondeu ou abriu um pedido de análise sem esperar aprovação. <strong>Não quer dizer que o caso foi resolvido.</strong></p>
+      <div id="sozinho"></div>
+    </section>
+
+    <section>
+      <h2 id="titulo-resolvidos">Casos resolvidos</h2>
+      <p class="menor">Um caso só entra aqui quando o cliente confirma que deu certo.</p>
+      <ul id="resolvidos"></ul>
+    </section>
+
+    <section id="secao-cliente" hidden>
+      <h2>Esperando o cliente responder</h2>
+      <ul id="aguarda-cliente"></ul>
+    </section>
+
+    <section id="secao-pendentes" hidden>
+      <h2>Gravação pendente</h2>
+      <p class="menor">Ainda não há resultado do agente para estes casos.</p>
+      <ul id="pendentes"></ul>
+    </section>
+
+    <p class="menor nota">Ainda não medi se esta tela economiza tempo da equipe.</p>
+  </div>
+  </div>
+
+  <div id="tela-caso" class="largura" hidden></div>
+</main>
+<footer><div class="largura">Projeto de processo seletivo. Pedidos, casos e decisões são fictícios.</div></footer>
+<script src="/fila.js"></script>
+</body>
+</html>

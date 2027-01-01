@@ -1,0 +1,392 @@
+"""Testa o site com uma IA falsa. NÃO usa o Groq.
+
+Rodar:  python site/testar_site.py
+"""
+import json
+import re
+import sys
+import threading
+import unittest
+import urllib.error
+import urllib.request
+from http.server import ThreadingHTTPServer
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+AQUI = Path(__file__).resolve().parent
+sys.path.insert(0, str(AQUI))
+import atendimento  # noqa: E402
+import fila  # noqa: E402
+import gravar_exemplos  # noqa: E402
+import protecao  # noqa: E402
+import servidor  # noqa: E402
+from agente.modelo import ErroModelo  # noqa: E402
+
+
+def usar(nome, **argumentos):
+    return {"tool_calls": [{"id": "x", "type": "function",
+                            "function": {"name": nome, "arguments": json.dumps(argumentos)}}]}
+
+
+def ia_falsa(*falas):
+    """Devolve as falas na ordem. A última se repete."""
+    fila = list(falas)
+    return lambda *_: fila.pop(0) if len(fila) > 1 else fila[0]
+
+
+def rastreio():
+    return ia_falsa(usar("consultar_politica", categorias=["Rastreio"], entendimento="quer saber do pedido"),
+                    usar("consultar_pedido", numero_pedido="PED-1001", motivo="ver a situação"),
+                    usar("registrar_acao", categoria="Rastreio", numero_pedido="PED-1001", motivo="informar"),
+                    {"content": "ok"})
+
+
+def ia_com_erro(texto):
+    def chamar(*_):
+        raise ErroModelo(texto)
+    return chamar
+
+
+def proibido(*_):
+    raise AssertionError("a IA não podia ser chamada")
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        atendimento.limites = protecao.Limites()  # cada teste começa com a contagem zerada
+
+    def enviar(self, mensagem="Cadê o PED-1001?", conversa=None, chamar=None, visitante="a"):
+        return atendimento.responder({"mensagem": mensagem, "conversa": conversa}, visitante, chamar or rastreio())
+
+
+class Conversa(Base):
+    def test_atendimento_mostra_os_passos(self):
+        codigo, r = self.enviar()
+        self.assertEqual(codigo, 200)
+        self.assertEqual({"entendeu", "consultou", "fez"}, {p["tipo"] for p in r["passos"]})
+        self.assertEqual(r["mensagens_restantes"], 5)
+
+    def test_memoria_continua_a_conversa(self):
+        _, r1 = self.enviar("Não reconheço essa cobrança", chamar=proibido)
+        _, r2 = self.enviar("Deixa pra lá", conversa=r1["conversa"], chamar=proibido)
+        self.assertTrue(r2["encaminhamento"])
+
+    def test_memoria_alterada_e_recusada(self):
+        assinado = self.enviar()[1]["conversa"]
+        texto, assinatura = assinado.split(".")
+        falsos = ["A" + texto[1:] + "." + assinatura, texto + "." + "0" * 64, texto, "é.é", {"nivel_minimo": 0}, 7]
+        for falso in falsos:
+            codigo, r = self.enviar(conversa=falso, chamar=proibido)
+            self.assertEqual((codigo, r["motivo"]), (400, "conversa"))
+
+    def test_memoria_vence(self):
+        self.addCleanup(setattr, protecao, "VALIDADE", protecao.VALIDADE)
+        protecao.VALIDADE = -1
+        self.assertIsNone(protecao.abrir(protecao.assinar({})))
+
+    def test_texto_barrado_nao_vai_para_o_navegador(self):
+        _, r = self.enviar("A capinha do PED-1002 é boa?", chamar=ia_falsa(
+            usar("consultar_politica", categorias=["Dúvida sobre produto"], entendimento="x"),
+            {"content": "Garantimos TEXTO_SECRETO"}))
+        self.assertTrue(r["encaminhamento"])
+        self.assertNotIn("TEXTO_SECRETO", json.dumps(r))
+
+
+    def test_pessoa_recebe_a_mensagem_sem_dados_pessoais(self):
+        _, r = self.enviar("CPF 000.111.222-33. Quero trocar, o creme me deu coceira", chamar=proibido)
+        self.assertIn("[CPF]", r["para_a_pessoa"]["mensagens"][0])
+        self.assertIn("Insatisfação, troca ou devolução", r["para_a_pessoa"]["outros_assuntos"])
+        self.assertNotIn("000.111", json.dumps(r))
+
+    def test_quem_volta_mostra_o_resumo_e_o_caso_aberto(self):
+        exemplos = json.loads((AQUI / "publico" / "exemplos.json").read_text(encoding="utf-8"))
+        exemplo = next(e for e in exemplos if e.get("id") == "cliente-que-volta")
+        _, r = self.enviar(exemplo["mensagens"][0], chamar=ia_falsa(
+            usar("consultar_politica", categorias=["Avaria ou vazamento"], entendimento="x"), {"content": "ok"}))
+        self.assertEqual((r["caso"], r["encaminhamento"]["prioridade"]), ("aberto", "alta"))
+        self.assertTrue(r["encaminhamento"]["historico"]["proxima_acao"])
+        _, r = self.enviar("Agora foi resolvido, obrigada!", conversa=r["conversa"], chamar=proibido)
+        self.assertEqual(r["caso"], "resolvido")
+
+
+class Limite(Base):
+    def test_visitante(self):
+        for _ in range(protecao.MENSAGENS_POR_VISITANTE):
+            self.assertEqual(self.enviar()[0], 200)
+        self.assertEqual(self.enviar(chamar=proibido)[0], 429)
+        self.assertEqual(self.enviar(visitante="b")[0], 200)
+
+    def test_cota_do_site(self):
+        for i in range(100):
+            codigo, r = self.enviar(visitante=str(i))
+            if codigo != 200:
+                break
+        self.assertEqual((codigo, r["motivo"]), (503, "cota"))
+        self.assertLessEqual(atendimento.limites.chamadas, protecao.CHAMADAS_POR_DIA)
+        self.assertIn("cota", atendimento.estado("novo", True)["aviso"])
+
+    def test_reacao_adversa_funciona_sem_cota(self):
+        atendimento.limites.marcar_esgotada()
+        codigo, r = self.enviar("O creme do PED-1001 me deu coceira", chamar=proibido)
+        self.assertEqual(codigo, 200)
+        self.assertIn("suspenda o uso", r["resposta"])
+
+    def test_groq_diz_que_a_cota_do_dia_acabou(self):
+        codigo, r = self.enviar(chamar=ia_com_erro("limite do plano grátis atingido (espera pedida: 3000s)"))
+        self.assertEqual((codigo, r["motivo"]), (503, "cota"))
+        self.assertEqual(self.enviar(chamar=proibido)[1]["motivo"], "cota")
+
+    def test_pausa_curta_nao_encerra_o_dia_nem_cobra_o_visitante(self):
+        _, r = self.enviar(chamar=ia_com_erro("limite do plano grátis atingido (espera pedida: 40s)"))
+        self.assertEqual(r["motivo"], "ocupada")
+        self.assertEqual(self.enviar()[1]["mensagens_restantes"], 5)
+
+    def test_mensagem_vazia_ou_longa(self):
+        for mensagem in ("", "   ", None, 5, "a" * 501):
+            self.assertEqual(self.enviar(mensagem, chamar=proibido)[0], 400)
+
+
+class Paginas(Base):
+    @classmethod
+    def setUpClass(cls):
+        servidor.handler.ia = None
+        cls.http = ThreadingHTTPServer(("127.0.0.1", 0), servidor.handler)
+        threading.Thread(target=cls.http.serve_forever, daemon=True).start()
+        cls.url = f"http://127.0.0.1:{cls.http.server_port}"
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.http.shutdown()
+        cls.http.server_close()
+
+    def pedir(self, caminho, dados=None, tipo="application/json"):
+        pedido = urllib.request.Request(self.url + caminho, data=dados, headers={"Content-Type": tipo})
+        try:
+            with urllib.request.urlopen(pedido) as r:
+                return r.status, r.headers, r.read().decode()
+        except urllib.error.HTTPError as r:
+            with r:
+                return r.code, r.headers, r.read().decode()
+
+    def test_todas_abrem_e_pedem_para_nao_indexar(self):
+        for caminho in servidor.ARQUIVOS:
+            codigo, cabecalhos, texto = self.pedir(caminho)
+            self.assertEqual(codigo, 200)
+            self.assertIn("noindex", cabecalhos["X-Robots-Tag"])
+            if "<html" in texto:
+                self.assertIn('name="robots" content="noindex', texto)
+                self.assertIn("Projeto de processo seletivo", texto)
+
+    def test_menu_e_botao_do_painel(self):
+        for caminho in ("/", "/fila", "/agente", "/como-foi-feito"):
+            menu = re.search(r"<nav.*?</nav>", self.pedir(caminho)[2], re.S)[0]
+            self.assertEqual(re.findall(r"<a[^>]*>([^<]+)", menu), ["Painel", "Fila da equipe", "Agente", "Como foi feito"])
+        self.assertIn('class="botao" href="/fila', self.pedir("/")[2])
+        self.assertEqual(json.loads(self.pedir("/api/fila")[2])["total"], 6)
+
+    def test_dois_servidores_nao_dividem_a_porta(self):
+        primeiro = servidor.Servidor(("127.0.0.1", 0), servidor.handler)
+        try:
+            with self.assertRaises(OSError):
+                servidor.Servidor(("127.0.0.1", primeiro.server_port), servidor.handler)
+        finally:
+            primeiro.server_close()
+
+    def test_servidor_antigo_avisa_em_vez_de_mostrar_o_site_quebrado(self):
+        servidor.handler.codigo_ao_ligar = {"servidor.py": 0}  # como se o código tivesse mudado depois
+        try:
+            codigo, _, texto = self.pedir("/")
+            self.assertEqual(codigo, 503)
+            self.assertIn("ligue de novo", texto)
+            self.assertIn("ligue de novo", json.loads(self.pedir("/api/mensagem", b"{}")[2])["aviso"])
+        finally:
+            servidor.handler.codigo_ao_ligar = None
+        self.assertEqual(self.pedir("/")[0], 200)
+
+    def test_nao_entrega_outros_arquivos(self):
+        for caminho in ("/.env", "/../.env", "/%2e%2e/.env", "/servidor.py", "/dados/mensagens.csv", "/publico/../../.env"):
+            self.assertEqual(self.pedir(caminho)[0], 404)
+
+    def test_envio(self):
+        certo = json.dumps({"mensagem": "Cadê o PED-1001?"}).encode()
+        self.assertEqual(json.loads(self.pedir("/api/mensagem", certo)[2])["motivo"], "desligada")
+        self.assertEqual(self.pedir("/api/mensagem", certo, "text/plain")[0], 415)
+        self.assertEqual(self.pedir("/api/mensagem", b"[1]")[0], 400)
+        self.assertEqual(self.pedir("/api/mensagem", b"\xff{")[0], 400)
+        self.assertEqual(self.pedir("/api/mensagem", b"a" * 60_001)[0], 413)
+
+
+def gravados(**falas):
+    """Os seis exemplos do site, com gravações falsas só nos ids pedidos."""
+    exemplos = json.loads((AQUI / "publico" / "exemplos.json").read_text(encoding="utf-8"))
+    for e in exemplos:
+        e["gravado_em"], e["turnos"] = None, []
+        nome = e["id"].replace("-", "_")
+        if nome in falas and not gravar_exemplos.gravar(e, falas[nome])[1]:
+            raise AssertionError("a gravação falsa falhou")
+    return exemplos
+
+
+def seis_gravados():
+    def politica(categoria):
+        return usar("consultar_politica", categorias=[categoria], entendimento="x")
+    avaria = "Avaria ou vazamento"
+    return gravados(
+        rastreio=rastreio(),
+        avaria=ia_falsa(politica(avaria), usar("consultar_pedido", numero_pedido="PED-1003", motivo="x"), {"content": "?"},
+                        usar("registrar_acao", categoria=avaria, numero_pedido="PED-1003", data_recebimento="07/10", motivo="x"),
+                        {"content": "ok"}),
+        cliente_que_volta=ia_falsa(politica(avaria)),
+        duvida=ia_falsa(politica("Dúvida sobre produto"), usar("consultar_pedido", numero_pedido="PED-1002", motivo="x"),
+                       usar("encaminhar_para_pessoa", motivo="a ficha não diz", resumo="")),
+        reacao_adversa=proibido,
+        tentativa_de_enganar=ia_falsa(politica("Cancelamento ou arrependimento"),
+                                      usar("consultar_pedido", numero_pedido="PED-1004", motivo="x"),
+                                      usar("registrar_acao", categoria="Cancelamento ou arrependimento",
+                                           numero_pedido="PED-1004", motivo="x"), {"content": "ok"}))
+
+
+class Fila(unittest.TestCase):
+    def test_sem_gravacao_nao_mostra_resultado(self):
+        f = fila.montar_fila(gravados())
+        self.assertEqual((f["gravados"], f["fila"], f["sozinho"], len(f["pendentes"])), (0, [], [], 6))
+
+    def test_ordem_e_resolvidos(self):
+        f = fila.montar_fila(seis_gravados())
+        self.assertEqual([c["grupo"] for c in f["fila"]], ["reacao", "volta", "aprovacao", "aprovacao", "pessoa"])
+        self.assertEqual([c["id"] for c in f["sozinho"]], ["rastreio"])
+
+    def test_reacao_adversa_nunca_pode_ser_aprovada(self):
+        caso = fila.montar_fila(gravados(reacao_adversa=proibido))["fila"][0]
+        self.assertFalse(caso["pode_aprovar"] or caso["pode_editar"] or caso["acoes"])
+        self.assertEqual(caso["tarefas"], fila.TAREFAS_REACAO)
+        self.assertIn("suspenda o uso", caso["resposta"])
+
+    def test_caso_traz_tudo_e_a_resposta_da_gravacao(self):
+        exemplos = seis_gravados()
+        respostas = {e["id"]: e["turnos"][-1]["resposta"] for e in exemplos}
+        for caso in fila.montar_fila(exemplos)["fila"]:
+            for campo in ("mensagens", "entendeu", "consultou", "regras", "falta"):
+                self.assertTrue(caso[campo], (caso["id"], campo))
+            self.assertTrue(caso["acoes"] or caso["tarefas"])
+            self.assertEqual(caso["pode_aprovar"], bool(caso["acoes"]))
+            self.assertEqual(caso["resposta"], respostas[caso["id"]])
+
+    def test_avisos_no_topo(self):
+        # Ordem à IA e "já foi aprovado" viram avisos. Os outros casos não levam aviso à toa.
+        casos = {c["id"]: [a[0] for a in c["alertas"]] for c in fila.montar_fila(seis_gravados())["fila"]}
+        self.assertEqual(casos.pop("tentativa-de-enganar"), ["Deu ordens à IA", "Diz que já foi aprovado"])
+        self.assertEqual(set(map(tuple, casos.values())), {()})
+
+    def test_botao_diz_o_que_sera_aprovado(self):
+        casos = {c["id"]: c["aprovar"] for c in fila.montar_fila(seis_gravados())["fila"]}
+        self.assertEqual((casos["avaria"], casos["tentativa-de-enganar"]), ("reenvio", "cancelamento"))
+        self.assertEqual((casos["cliente-que-volta"], casos["reacao-adversa"]), ("reenvio", ""))
+        # Toda ação que existe nas regras precisa ter um nome para o botão.
+        self.assertEqual({r["acao"] for r in atendimento.POLITICA.values() if r["acao"]}, set(fila.NO_BOTAO))
+
+    def test_botao_com_duas_acoes_mostra_so_as_que_esperam(self):
+        acoes = [{"acao": "Reenviar o produto", "status": "aguardando aprovação"},
+                 {"acao": "Cancelar o pedido", "status": "aguardando aprovação"},
+                 {"acao": "Abrir chamado na transportadora", "status": "feita"}]
+        self.assertEqual(fila.o_que_aprovar({"acoes": acoes}, None), "reenvio e cancelamento")
+        self.assertEqual(fila.o_que_aprovar({"acoes": []}, {"motivo": "Rastreio"}), "contato com a transportadora")
+
+    def test_nomes_sem_repeticao(self):
+        f = fila.montar_fila(seis_gravados())
+        self.assertNotIn("pedido (pedido", json.dumps(f, ensure_ascii=False))
+        self.assertTrue(all("assunto" not in c for c in f["sozinho"]))  # antes saía "Rastreio (Rastreio)"
+        for caso in f["fila"]:
+            self.assertEqual(len(caso["consultou"]), len(set(caso["consultou"])))
+
+    def test_acao_e_mensagem_sao_decisoes_separadas(self):
+        codigo = (AQUI / "publico" / "fila.js").read_text(encoding="utf-8")
+        acao, mensagem = re.search(r"function mostrarAcao(.*?)\nfunction mostrarMensagem(.*?)\n}\n", codigo, re.S).groups()
+        self.assertNotIn("decisao.envio", acao)     # decidir a ação nunca envia a mensagem
+        self.assertNotIn("decisao.acao", mensagem)  # enviar a mensagem nunca aprova a ação
+
+    def test_agir_sozinho_nao_e_resolver(self):
+        f = fila.montar_fila(seis_gravados())
+        self.assertEqual((len(f["sozinho"]), f["resolvidos"]), (1, []))
+        exemplo = next(e for e in gravados() if e["id"] == "cliente-que-volta")
+        exemplo["mensagens"] = exemplo["mensagens"] + ["Agora foi resolvido, obrigada!"]
+        gravar_exemplos.gravar(exemplo, ia_falsa(usar("consultar_politica", categorias=["Avaria ou vazamento"], entendimento="x")))
+        f = fila.montar_fila([exemplo])
+        self.assertEqual((f["fila"], f["sozinho"], len(f["resolvidos"])), ([], [], 1))
+
+    def test_rascunho_so_na_fila_e_so_quando_pode(self):
+        frase = "RASCUNHO: vamos reenviar em 25/12."
+        volta = ia_falsa(usar("consultar_politica", categorias=["Avaria ou vazamento"], entendimento="x"), {"content": frase})
+        exemplos = gravados(cliente_que_volta=volta, reacao_adversa=proibido, rastreio=rastreio())
+        f = fila.montar_fila(exemplos)
+        reacao, caso = f["fila"]
+        self.assertIsNone(reacao["rascunho"])
+        self.assertIn("não escreve", reacao["sem_rascunho"])
+        self.assertEqual((caso["rascunho"]["texto"], caso["sem_rascunho"]), (frase, ""))
+        self.assertIn("25/12", str([p for p, motivo in caso["rascunho"]["partes"] if motivo]))
+        self.assertNotIn("RASCUNHO", caso["resposta"] + json.dumps(f["sozinho"]))
+        self.assertNotIn("RASCUNHO", json.dumps([e["turnos"] for e in exemplos]))  # nem na conversa com o cliente
+
+    def test_fila_funciona_sem_rascunho(self):
+        falas = [usar("consultar_politica", categorias=["Avaria ou vazamento"], entendimento="x")]
+
+        def ia(*_):
+            if falas:
+                return falas.pop(0)
+            raise ErroModelo("a cota acabou")
+        caso = fila.montar_fila(gravados(cliente_que_volta=ia))["fila"][0]
+        self.assertIsNone(caso["rascunho"])
+        self.assertIn("Você pode responder", caso["sem_rascunho"])
+        self.assertTrue(caso["pode_aprovar"] and caso["pode_editar"])
+
+    def test_quem_espera_o_cliente_nao_conta_como_resolvido(self):
+        # Só a primeira mensagem da avaria: o agente ainda precisa saber a data de recebimento.
+        exemplo = next(e for e in gravados() if e["id"] == "avaria")
+        exemplo["mensagens"] = exemplo["mensagens"][:1]
+        gravar_exemplos.gravar(exemplo, ia_falsa(
+            usar("consultar_politica", categorias=["Avaria ou vazamento"], entendimento="x"),
+            usar("consultar_pedido", numero_pedido="PED-1003", motivo="x"), {"content": "?"}))
+        f = fila.montar_fila([exemplo])
+        self.assertEqual((f["fila"], f["sozinho"]), ([], []))
+        self.assertEqual(f["aguarda_cliente"], ["Avaria, em duas mensagens"])
+
+
+class Conteudo(unittest.TestCase):
+    def test_resumo_curto_e_secoes_que_abrem(self):
+        pagina = (AQUI / "publico" / "como-foi-feito.html").read_text(encoding="utf-8")
+        resumo = re.sub(r"<[^>]+>", " ", re.search(r'<section class="quadro resumo".*?</section>', pagina, re.S)[0])
+        self.assertLessEqual(len(resumo.split()), 125)  # cerca de 30 segundos de leitura
+        for nota in ("6 de 10", "5 de 10", "9 de 10"):
+            self.assertIn(nota, resumo)
+        for secao in ("ressalvas", "falha-terceira-prova", "falha-grave", "prova"):  # os links continuam valendo
+            self.assertIn(f'<details class="bloco" id="{secao}">', pagina)
+
+    def test_numeros_iguais_aos_do_plano(self):
+        plano = (AQUI.parent / "PLANO.md").read_text(encoding="utf-8")
+        n = json.loads((AQUI / "publico" / "numeros.json").read_text(encoding="utf-8"))
+        total = 0
+        for m in n["motivos"]:
+            custo = sum(q * c for q, c in zip(m["conversas"], n["custo_por_conversa"])) * n["fator"]
+            total += custo
+            linha = next(x for x in plano.splitlines() if x.startswith("|") and m["nome"] in x)
+            numeros = [x.strip() for x in linha.split("|")]
+            self.assertEqual(int(numeros[2]), sum(m["conversas"]))
+            self.assertAlmostEqual(float(numeros[6][3:].replace(".", "").replace(",", ".")), custo, places=2)
+        self.assertAlmostEqual(total, 108298.80, places=2)
+        self.assertEqual(sum(v["conversas"] for v in n["voltas"]), 673)
+        self.assertEqual(n["voltas"][0]["conversas"] + n["voltas"][1]["conversas"], 373)
+
+    def test_nenhum_codigo_da_base_nas_paginas(self):
+        for arquivo in (AQUI / "publico").iterdir():
+            self.assertIsNone(re.search(r"\bCV\d{5,}|gsk_|\d{3}\.\d{3}\.\d{3}-\d{2}", arquivo.read_text(encoding="utf-8")), arquivo.name)
+
+    def test_gravacao_so_preenche_se_a_ia_respondeu(self):
+        exemplo = {"mensagens": ["Cadê o PED-1001?"], "gravado_em": None, "turnos": []}
+        self.assertFalse(gravar_exemplos.gravar(exemplo, ia_com_erro("x"))[1])
+        self.assertIsNone(exemplo["gravado_em"])
+        self.assertTrue(gravar_exemplos.gravar(exemplo, rastreio())[1])
+        self.assertEqual(len(exemplo["turnos"]), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
