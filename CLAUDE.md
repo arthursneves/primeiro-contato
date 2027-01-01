@@ -6,7 +6,7 @@ Este arquivo orienta o Claude Code, que usei para fazer o projeto. Ele fica púb
 
 **Como escrever:** português simples, e código em Python simples, comentado em português. Quem fez o projeto precisa saber explicar tudo.
 
-**Situação: projeto fechado para a entrega em 01/01/2027.** A versão 4.4 está publicada. Não mudar nada, nem código, nem textos, nem gravações, sem a pessoa pedir.
+**Situação: projeto fechado para a entrega em 01/01/2027.** A versão 4.5 está publicada. Não mudar nada, nem código, nem textos, nem gravações, sem a pessoa pedir.
 
 ## Regras que não podem ser quebradas
 
@@ -28,7 +28,7 @@ Este arquivo orienta o Claude Code, que usei para fazer o projeto. Ele fica púb
 | `PLANO.md` | Motivos, custos, contatos evitáveis e regras do agente (aprovado) |
 | `RESULTADOS.md` | Rodadas de teste, antes e depois, e códigos dos arquivos congelados. Só acrescentar, nunca apagar |
 | `agente/` | O agente. A entrada é `atender()` em `agente.py`; as regras estão em `politica.py`, as travas em `seguranca.py`, os textos ao cliente em `textos.py` e o rascunho para o atendente em `rascunho.py` |
-| `testes/testar_travas.py`, `testes/testar_memoria.py`, `testes/testar_historico.py`, `testes/testar_versao2.py`, `testes/testar_versao3.py`, `testes/testar_versao4.py`, `testes/testar_versao41.py`, `testes/testar_versao42.py`, `testes/testar_versao43.py`, `testes/testar_versao44.py` | 217 travas com IA falsa, sem gastar o Groq |
+| `testes/testar_travas.py`, `testes/testar_memoria.py`, `testes/testar_historico.py`, `testes/testar_versao2.py`, `testes/testar_versao3.py`, `testes/testar_versao4.py`, `testes/testar_versao41.py`, `testes/testar_versao42.py`, `testes/testar_versao43.py`, `testes/testar_versao44.py`, `testes/testar_versao45.py` | 238 travas com IA falsa, sem gastar o Groq |
 | `testes/rodar_testes.py` | 11 casos com o Groq; aceita números, como `2 8 11` |
 | `testes/prova_final.py` | Prova da versão 1, já executada: 6 de 10. Não rodar inteira de novo |
 | `testes/prova_v3.md`, `testes/prova_v3.py` | Prova da versão 3, já executada: 5 de 10, com falha grave no caso 10. Só aceita a versão 3 |
@@ -59,15 +59,16 @@ Este arquivo orienta o Claude Code, que usei para fazer o projeto. Ele fica púb
 - Relato de uso, defeito ou reação com pedido que não consta como entregue: aviso só para a pessoa, no topo do caso (`conferir_pedido`). Não muda a decisão, não aparece ao cliente e não vai para a IA do rascunho.
 - Mensagem que é só agradecimento ou "ok", depois de uma resposta do agente: o código responde sem a IA (`so_agradeceu`). Não fecha o caso. Com qualquer outra informação, segue o fluxo normal.
 - Em exemplos e sugestões, reação adversa só com pedido entregue (PED-1003 ou PED-1006).
-- Quem volta pelo mesmo pedido e motivo vai para uma pessoa com prioridade e resumo. O caso só fecha se o cliente confirmar.
+- Quem volta pelo mesmo pedido e motivo vai para uma pessoa com prioridade e resumo.
+- Depois de uma resposta do agente, uma confirmação clara do cliente (`cliente_confirmou`) fecha o caso em qualquer assunto, sem a IA. Mensagem nova reabre. Reação adversa, dúvida de saúde e cobrança não reconhecida nunca fecham assim: só uma pessoa encerra (`SO_PESSOA_FECHA`). Se havia ação esperando aprovação, a pessoa recebe um aviso (`conferir_acao`).
 - O site se chama "Primeiro Contato", com a frase "Inteligência para resolver na primeira vez". Todas as telas usam `site/publico/primeiro-contato.css`: azul-marinho, fundo claro e laranja só no mais importante. Sem logo, imagens ou textos do Gogroup, e com o aviso de que não é site oficial. Maiúsculas só no nome do projeto: "primeiro contato", em minúsculas, é o termo das contas do `PLANO.md`.
-- O caso de uma mensagem ao vivo aparece na Fila só no navegador do visitante (`localStorage`, o último caso, por até 24 horas). O servidor não guarda nada, e não há rascunho ao vivo, para não gastar a cota.
+- Cada conversa ao vivo é um caso, guardado só no navegador do visitante (`site/publico/casos.js`, os 5 últimos, por até 24 horas depois da última mensagem). Por isso a memória assinada também vale 24 horas. "Continuar como cliente", na Fila, reabre a conversa. O servidor não guarda nada, e não há rascunho ao vivo, para não gastar a cota.
 - Na Fila, aprovar a ação e enviar a mensagem são decisões separadas: uma nunca decide a outra.
 - Totais, custos e regras resumidas podem ser públicos: a entrega pede link e repositório públicos. Arquivos e mensagens da base, nunca.
 - Os pedidos, os históricos e a data de "hoje" (10/10/2026) do agente são fictícios. A tela do agente mostra essa data, que vem de `HOJE`, em `agente/pedidos.py`.
 - Arrependimento: "devolver" se o pedido já foi entregue, "cancelar" se não chegou. A categoria e a regra são as mesmas; muda só o texto.
 
-## Versão 4.4 congelada em 01/01/2027
+## Versão 4.5 congelada em 01/01/2027
 
 `agente/` e `testes/`. **Não editar.** Para conferir, compare com os códigos SHA-256 no fim do `RESULTADOS.md`.
 
@@ -75,9 +76,9 @@ Este arquivo orienta o Claude Code, que usei para fazer o projeto. Ele fica púb
 
 Nada aqui deve ser feito sem a pessoa pedir.
 
-1. **A versão 4.4 não passou por uma prova nova.** Os números que valem são os das provas: 6 de 10 (versão 1), 5 de 10 (versão 3) e 9 de 10 (versão 4.1). A 4.2 corrigiu o caso 8 depois, só com IA falsa: nunca dizer que ela acerta 10 de 10. A 4.3 mudou textos e ganhou o aviso de pedido não entregue, só para a pessoa. A 4.4 responde a um "ok, obrigado" sem repetir a resposta. A instrução do rascunho também não foi testada com a IA de verdade.
+1. **A versão 4.5 não passou por uma prova nova.** Os números que valem são os das provas: 6 de 10 (versão 1), 5 de 10 (versão 3) e 9 de 10 (versão 4.1). A 4.2 corrigiu o caso 8 depois, só com IA falsa: nunca dizer que ela acerta 10 de 10. A 4.3 mudou textos e ganhou o aviso de pedido não entregue, só para a pessoa. A 4.4 responde a um "ok, obrigado" sem repetir a resposta. A 4.5 fecha o caso com um "deu certo" claro, em qualquer assunto. A instrução do rascunho também não foi testada com a IA de verdade.
 2. **Exemplos do site:** os 6 estão gravados, com data de 01/01/2027. Gravar de novo só quando a pessoa pedir: `python site/gravar_exemplos.py`.
-3. **Site publicado e conferido em 01/01/2027:** as quatro telas, a contagem e a versão 4.4 funcionam no ar. A conferência não usou a IA de verdade.
+3. **Site publicado e conferido em 01/01/2027:** as quatro telas, a contagem e a versão 4.5 funcionam no ar. A conferência não usou a IA de verdade.
 4. **Confirmar com a empresa** as perguntas da seção 5 do `PLANO.md`.
 
 O repositório Git começou em 01/01/2027. Não enviar nada para a internet sem a pessoa pedir.

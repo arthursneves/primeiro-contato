@@ -56,7 +56,7 @@ def onde_fica(ultimo):
         return "reacao"
     if ultimo["caso"] == "resolvido":  # o único jeito é o cliente confirmar
         return "resolvido"
-    if ultimo["caso"]:  # só existe para quem voltou pelo mesmo pedido e motivo
+    if (ultimo["encaminhamento"] or {}).get("historico"):  # só existe para quem voltou pelo mesmo pedido e motivo
         return "volta"
     if ultimo["encaminhamento"]:
         return "pessoa"
@@ -163,6 +163,13 @@ AGORA = {
 AGORA_FINANCEIRO = ("O agente enviou a cobrança ao financeiro sozinho, e ninguém precisa aprovar. "
                     "O financeiro ainda vai analisar, e o caso só fecha se o cliente confirmar que deu certo.")
 
+# Casos ao vivo que não precisam de uma pessoa agora. Vêm depois dos grupos da fila.
+SEM_PESSOA = {
+    "aguarda_cliente": ("Esperando o cliente", "O agente espera a resposta do cliente para continuar."),
+    "sozinho": ("O agente agiu sozinho", AGORA["sozinho"]),
+}
+ORDEM = [*GRUPOS, *SEM_PESSOA, "resolvido"]
+
 
 def para_a_equipe(tela):
     """Mostra como uma resposta ao vivo chega à equipe. Não chama a IA e não guarda nada aqui."""
@@ -182,10 +189,18 @@ def para_a_equipe(tela):
         if not SEM_RASCUNHO & set(tela["categorias"]):
             caso["sem_rascunho"] = ("Sem rascunho: ao vivo, o site não pede um à IA, para não gastar a cota. "
                                     "Você pode responder do mesmo jeito.")
+    # Cada conversa é um caso. Sem uma pessoa envolvida, basta um resumo.
+    resumo = {"titulo": " e ".join(tela["categorias"]) or "Conversa", "mensagens": tela["mensagens"], "alertas": []}
     resolvido = None
-    if lugar == "resolvido" and tela["para_a_pessoa"]:  # o cliente confirmou: a tela mostra em "Casos resolvidos"
-        resolvido = {"titulo": " e ".join(tela["categorias"]), "mensagens": tela["para_a_pessoa"]["mensagens"]}
-    return {"lugar": lugar, "agora": agora, "caso": caso, "resolvido": resolvido, "dos_passos": dos_passos(tela["passos"], tela["para_a_pessoa"])}
+    if lugar == "resolvido":  # o cliente confirmou: a tela mostra em "Casos resolvidos"
+        conferir = (tela["para_a_pessoa"] or {}).get("conferir_acao", [])
+        resolvido, resumo = {**resumo, "alertas": [["Conferir a ação", aviso] for aviso in conferir]}, None
+    elif caso:
+        resumo = None
+    else:
+        nome, porque = SEM_PESSOA[lugar]
+        resumo.update(grupo=lugar, grupo_nome=nome, porque=agora or porque)
+    return {"lugar": lugar, "ordem": ORDEM.index(lugar), "agora": agora, "caso": caso, "resolvido": resolvido, "resumo": resumo, "dos_passos": dos_passos(tela["passos"], tela["para_a_pessoa"])}
 
 
 def montar_fila(exemplos):

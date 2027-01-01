@@ -32,71 +32,96 @@ function buscar(endereco) {
   });
 }
 
-// ---------- O caso ao vivo ----------
-// Veio da tela Agente e está guardado só neste navegador, por até 24 horas.
-const CHAVE_DO_CASO = "primeiro-contato:caso-ao-vivo";
-const SELO_AO_VIVO = "Ao vivo, só neste navegador";
-const SELO_RESOLVIDO = "✓ Resolvido: o cliente confirmou";
-let vivo = null;
+// ---------- Os casos ao vivo ----------
+// Vêm da tela Agente e ficam só neste navegador (casos.js).
+let vivos = [];
 
-function lerCasoAoVivo() {
-  try {
-    const caso = JSON.parse(localStorage.getItem(CHAVE_DO_CASO));
-    if (caso && Date.now() - caso.guardado_em < 24 * 60 * 60 * 1000) return caso;
-    localStorage.removeItem(CHAVE_DO_CASO);
-  } catch { /* navegador sem armazenamento ou texto estragado: a fila abre sem ele */ }
-  return null;
+function lerVivos() {
+  return lerCasos().map((c) => ({ ...c.ficha, id: c.id, ao_vivo: true, lugar: c.lugar, ordem: c.ordem,
+    inicio: c.inicio, guardado_em: c.guardado_em, turnos: c.turnos }));
 }
 
-function apagarCasoAoVivo() {
-  try { localStorage.removeItem(CHAVE_DO_CASO); } catch { /* nada a apagar */ }
-  vivo = null;
-  delete decisoes["ao-vivo"];
+function apagarVivos(id) {
+  apagarCasos(id);
+  vivos.filter((c) => !id || c.id === id).forEach((c) => delete decisoes[c.id]);
+  vivos = lerVivos();
   if (location.hash) location.hash = "";
-  else mostrarCasoAoVivoNaLista();
+  else mostrarVivos();
+  ($("secao-ao-vivo").hidden ? $("titulo-resolvidos") : $("titulo-vivos")).focus({ preventScroll: true });
 }
 
-function mostrarCasoAoVivoNaLista() {
-  $("secao-ao-vivo").hidden = true;
-  $("resolvido-ao-vivo").replaceChildren();
-  $("sem-resolvidos").hidden = dados.resolvidos.length > 0;
-  if (!vivo) return;
-  try {
-    if (vivo.resolvido) {
-      $("resolvido-ao-vivo").replaceChildren(cartaoResolvido(vivo));
-      $("sem-resolvidos").hidden = true;
-      return;
-    }
-    $("lista-ao-vivo").replaceChildren(cartao(vivo, "→"));
-    $("secao-ao-vivo").hidden = false;
-  } catch { vivo = null; }
+// Os botões de cada caso ao vivo.
+function acoesDoCaso(c) {
+  const acoes = criar("div", "botoes");
+  const continuar = criar("a", "botao-comum", "Continuar como cliente");
+  continuar.href = "/agente?caso=" + c.id;
+  acoes.append(continuar, botao("Apagar este caso", "", () => apagarVivos(c.id)));
+  return acoes;
 }
 
-// O caso que o cliente confirmou: os selos, o assunto e o que ele escreveu, do começo até a confirmação.
+function conversaInteira(c) {
+  return c.turnos.flatMap((t) => [["cliente", "Cliente", t.cliente], ["agente", "Agente", t.r.resposta]]).map(([classe, nome, texto]) => {
+    const fala = criar("div", "fala " + classe);
+    fala.append(criar("b", "", nome), criar("span", "", texto));
+    return fala;
+  });
+}
+
+// Um caso estragado não pode impedir os outros de aparecer.
+function desenhar(casos, comoDesenhar) {
+  return casos.flatMap((c, i) => {
+    try { return [comoDesenhar(c, i)]; } catch { return []; }
+  });
+}
+
+function mostrarVivos() {
+  // A mesma ordem dos casos gravados. Dentro do mesmo grupo, o mais antigo vem primeiro.
+  const abertos = vivos.filter((c) => c.lugar !== "resolvido").sort((a, b) => a.ordem - b.ordem || a.inicio - b.inicio);
+  const resolvidos = vivos.filter((c) => c.lugar === "resolvido").sort((a, b) => b.guardado_em - a.guardado_em);
+  $("secao-ao-vivo").hidden = !vivos.length;
+  $("lista-ao-vivo").replaceChildren(...desenhar(abertos, (c, i) => cartao(c, `${i + 1}º`)));
+  $("so-resolvidos").hidden = abertos.length > 0;
+  $("apagar-todos").textContent = "Apagar todos";
+  $("resolvido-ao-vivo").replaceChildren(...desenhar(resolvidos, cartaoResolvido));
+  $("sem-resolvidos").hidden = dados.resolvidos.length + resolvidos.length > 0;
+}
+
+// Apagar todos pede um segundo clique, porque não dá para desfazer.
+$("apagar-todos").addEventListener("click", () => {
+  const confirmar = `Confirmar: apagar ${vivos.length === 1 ? "1 caso" : vivos.length + " casos"}`;
+  if ($("apagar-todos").textContent === confirmar) apagarVivos();
+  else $("apagar-todos").textContent = confirmar;
+});
+
+// O caso que o cliente confirmou: os selos, o assunto e a conversa.
 function cartaoResolvido(c) {
   const caixa = criar("div", "resolvido");
+  caixa.id = "caso-" + c.id;
   const selos = criar("p", "selos");
   selos.append(criar("span", "selo fechado", SELO_RESOLVIDO), criar("span", "selo", SELO_AO_VIVO));
-  caixa.append(selos, criar("h3", "", c.titulo), criar("p", "menor", "O cliente escreveu:"),
-    ...c.mensagens.map((m) => criar("p", "citacao", m)),
-    botao("Apagar este caso do navegador", "", apagarCasoAoVivo));
+  const conversa = criar("details");
+  conversa.append(criar("summary", "", "Ver a conversa inteira"), ...conversaInteira(c));
+  caixa.append(selos, criar("h3", "", c.titulo), ...c.alertas.map(([, texto]) => criar("p", "aviso-caso", texto)),
+    criar("p", "menor", "O cliente escreveu:"), ...c.mensagens.map((m) => criar("p", "citacao", m)), conversa, acoesDoCaso(c));
   return caixa;
 }
 
-// A conversa mudou na aba do Agente: esta tela se atualiza sozinha, sem recarregar.
-function atualizarCasoAoVivo() {
-  const antes = vivo;
-  const agora = lerCasoAoVivo();
-  if (JSON.stringify(antes) === JSON.stringify(agora)) return;
-  vivo = agora;
-  // Uma decisão simulada vale só para o mesmo caso e a mesma ação.
-  if (!antes || !agora || antes.inicio !== agora.inicio || antes.aprovar !== agora.aprovar) delete decisoes["ao-vivo"];
-  mostrarCasoAoVivoNaLista();
-  if ($("tela-caso").hidden || location.hash !== "#ao-vivo") return;
+// A conversa mudou na tela do Agente: esta se atualiza sozinha, sem recarregar.
+function atualizarVivos() {
+  const antes = vivos;
+  const novos = lerVivos();
+  if (JSON.stringify(antes) === JSON.stringify(novos)) return;
+  const igual = (c) => novos.find((n) => n.id === c.id);
+  // Uma decisão simulada vale só para a mesma ação.
+  antes.forEach((c) => { if (igual(c)?.aprovar !== c.aprovar || !igual(c)) delete decisoes[c.id]; });
+  const aberto = antes.find((c) => "#" + c.id === location.hash);
+  vivos = novos;
+  mostrarVivos();
+  if ($("tela-caso").hidden || !aberto || JSON.stringify(igual(aberto)) === JSON.stringify(aberto)) return;
   if (!$("tela-caso").querySelector("textarea")) { abrirPeloEndereco(); return; }
   // A pessoa está escrevendo: o texto dela não pode sumir.
   if (!$("mudou")) {
-    const aviso = criar("p", "recado", "Este caso mudou na outra aba. Volte para a fila para ver a versão nova.");
+    const aviso = criar("p", "recado", "Este caso mudou em outra aba. Volte para a fila para ver a versão nova.");
     aviso.id = "mudou";
     aviso.setAttribute("role", "status");
     $("tela-caso").querySelector("h1").after(aviso);
@@ -119,6 +144,7 @@ function cartao(c, marca) {
   [decisao.acao, decisao.envio].filter(Boolean).forEach((d) => selos.append(criar("i", "selo gravado", d + " (simulação)")));
   if (selos.children.length) texto.append(selos);
   li.append(link);
+  if (c.ao_vivo) li.append(acoesDoCaso(c));
   return li;
 }
 
@@ -137,7 +163,7 @@ function mostrarFila() {
     return li;
   }));
 
-  mostrarCasoAoVivoNaLista();
+  mostrarVivos();
   $("fila").replaceChildren(...d.fila.map((c, i) => cartao(c, `${i + 1}º`)));
   if (!d.fila.length) {
     $("fila").replaceChildren(criar("li", "menor", d.gravados ? "Nenhum dos casos gravados precisou de uma pessoa." : "Nenhum caso ainda: gravações pendentes."));
@@ -186,9 +212,18 @@ function comExplicacao(itens) {
   });
 }
 
+// Um caso ao vivo que não precisa de uma pessoa: só a conversa e o porquê.
+function mostrarCasoSimples(c, voltar) {
+  const titulo = criar("h1", "", `Seu caso: ${c.titulo}`);
+  titulo.tabIndex = -1;
+  $("tela-caso").replaceChildren(criar("p", "visao", "O que o atendente vê"), voltar, criar("span", "selo ao-vivo", SELO_AO_VIVO), titulo,
+    criar("p", "menor", c.porque), acoesDoCaso(c), parte("A conversa inteira", "", ...conversaInteira(c)));
+}
+
 function mostrarCaso(c) {
   const voltar = criar("a", "voltar", "← Voltar para a fila");
   voltar.href = "#";
+  if (!c.regras) { mostrarCasoSimples(c, voltar); return; }
   const posicao = dados.fila.indexOf(c) + 1;
   const titulo = criar("h1", "", c.ao_vivo ? `Seu caso: ${c.titulo}` : `${posicao}º da fila: ${c.titulo}`);
   titulo.tabIndex = -1;
@@ -228,11 +263,11 @@ function mostrarCaso(c) {
   grade.append(esquerda, direita);
 
   const quando = c.ao_vivo ? `Recebido em ${new Date(c.guardado_em).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}.` : `Gravado em ${c.gravado_em}.`;
-  $("tela-caso").replaceChildren(voltar, ...(c.ao_vivo ? [criar("span", "selo ao-vivo", SELO_AO_VIVO)] : []), titulo,
+  $("tela-caso").replaceChildren(criar("p", "visao", "O que o atendente vê"), voltar, ...(c.ao_vivo ? [criar("span", "selo ao-vivo", SELO_AO_VIVO)] : []), titulo,
     criar("p", "menor", `${c.grupo_nome === c.titulo ? "" : c.grupo_nome + ". "}${c.porque} ${quando}`),
-    ...avisos, decidir,
+    ...(c.ao_vivo ? [acoesDoCaso(c)] : []), ...avisos, decidir,
     criar("p", "menor", "Simulação: suas decisões ficam só nesta página e somem ao recarregar. Nada é enviado ao cliente."),
-    grade, c.ao_vivo ? botao("Apagar este caso do navegador", "", apagarCasoAoVivo) : linkDoAgente(c));
+    grade, c.ao_vivo ? parte("A conversa inteira", "", ...conversaInteira(c)) : linkDoAgente(c));
   mostrarAcao(c, areaAcao);
   mostrarMensagem(c, areaMensagem);
 }
@@ -344,41 +379,45 @@ function mostrarMensagem(c, area) {
 // ---------- Troca entre a lista e o caso ----------
 // O endereço guarda o caso aberto (/fila#cliente-que-volta). Assim o botão "voltar" do navegador funciona.
 function abrirPeloEndereco() {
-  const pediuAoVivo = location.hash === "#ao-vivo";
-  const resolvido = pediuAoVivo && vivo?.resolvido;  // não há mais o que decidir: ele aparece na própria lista
-  let caso = resolvido ? null : pediuAoVivo ? vivo : dados.fila.find((c) => "#" + c.id === location.hash);
-  if (caso && pediuAoVivo) {
-    try { mostrarCaso(caso); } catch { caso = vivo = null; }  // texto guardado incompleto: volta para a lista
+  const id = location.hash.slice(1);
+  const vivo = vivos.find((c) => c.id === id);
+  const resolvido = vivo?.lugar === "resolvido";  // não há mais o que decidir: ele aparece na própria lista
+  let caso = resolvido ? null : vivo || dados.fila.find((c) => c.id === id);
+  if (caso) {
+    try { mostrarCaso(caso); } catch (erro) {  // texto guardado incompleto: volta para a lista
+      if (!caso.ao_vivo) throw erro;
+      caso = null;
+    }
   }
   $("tela-fila").hidden = Boolean(caso);
   $("tela-caso").hidden = !caso;
   if (caso) {
-    if (!pediuAoVivo) mostrarCaso(caso);
     $("tela-caso").querySelector("h1").focus({ preventScroll: true });
   } else {
     $("recado").textContent = "";
     mostrarFila();
-    if (resolvido && vivo) {
-      // Limpa o #ao-vivo do endereço: se o caso reabrir, clicar nele volta a funcionar.
+    if (resolvido) {
+      // Limpa o endereço: se o caso reabrir, clicar nele volta a funcionar.
       history.replaceState(null, "", location.pathname);
       $("titulo-resolvidos").focus({ preventScroll: true });
-      $("titulo-resolvidos").scrollIntoView({ block: "start" });
+      ($("caso-" + id) || $("titulo-resolvidos")).scrollIntoView({ block: "start" });
       return;
     }
-    if (pediuAoVivo) $("recado").textContent = "O caso ao vivo não está mais neste navegador. Os casos gravados continuam abaixo.";
+    if (/^(ao-vivo|vivo-)/.test(id)) $("recado").textContent = "Este caso ao vivo não está mais neste navegador. Os casos gravados continuam abaixo.";
   }
   window.scrollTo(0, 0);
 }
 
 buscar("/api/fila").then((d) => {
   dados = d;
-  vivo = lerCasoAoVivo();
+  vivos = lerVivos();
   $("recado").textContent = "";
   $("conteudo-fila").hidden = false;
   abrirPeloEndereco();
   window.addEventListener("hashchange", abrirPeloEndereco);
-  window.addEventListener("storage", atualizarCasoAoVivo);  // o navegador avisa quando outra aba muda o caso
-  document.addEventListener("visibilitychange", atualizarCasoAoVivo);  // no celular, a aba parada pode perder o aviso
+  window.addEventListener("storage", atualizarVivos);  // o navegador avisa quando outra aba muda um caso
+  window.addEventListener("pageshow", atualizarVivos);  // ao voltar para esta tela pelo botão do navegador
+  document.addEventListener("visibilitychange", atualizarVivos);  // no celular, a aba parada pode perder o aviso
 }).catch(() => {
   $("conteudo-fila").hidden = true;
   $("recado").className = "aviso-caso";

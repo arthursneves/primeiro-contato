@@ -259,8 +259,10 @@ def tem_foto(mensagens):
     return False
 
 
-# Um caso de quem voltou só tem dois estados. Quem muda de um para o outro é o cliente.
+# "Aberto" para quem voltou ou escreveu depois de confirmar; "resolvido" só quando o cliente confirma.
 ABERTO, RESOLVIDO = "aberto", "resolvido"
+# Nestes assuntos, só uma pessoa encerra, mesmo que o cliente diga que deu certo.
+SO_PESSOA_FECHA = ("Reação adversa", "Dúvida de saúde", "Cobrança não reconhecida")
 # A frase inteira precisa ser uma confirmação. "Não foi resolvido" e "resolvido?" não servem.
 CONFIRMACAO = (r"(?:sim|pronto)?[ ,.!]*(?:(?:agora|já|tudo|está|tá|foi) )*(?:resolvid[oa]|resolveu|deu certo)"
                r"(?: tudo| agora)?[ ,.!]*(?:muito )?(?:obrigad[oa])?[ .!]*")

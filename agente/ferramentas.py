@@ -28,7 +28,8 @@ class Atendimento:
         self.pedidos = {n: pedidos.buscar(n) for n in memoria.get("pedidos", []) if pedidos.buscar(n)}
         self.acoes = [dict(a, anterior=True) for a in memoria.get("acoes", [])]
         self.encaminhamento = dict(memoria["encaminhamento"]) if memoria.get("encaminhamento") else None
-        self.caso = memoria.get("caso")  # só para quem voltou: "aberto" ou "resolvido"
+        self.caso = memoria.get("caso")  # "aberto", "resolvido" ou None (ninguém voltou nem confirmou)
+        self.voltou = memoria.get("voltou", bool(self.caso))  # voltou pelo mesmo pedido e motivo?
         self.ja_perguntou = dict(memoria.get("ja_perguntou", {}))
         self.ultima_resposta = memoria.get("ultima_resposta", "")
         # As mensagens que respondem "em que dia você recebeu?". Nelas, uma data sozinha basta.
@@ -57,7 +58,7 @@ class Atendimento:
         return {"mensagens": self.mensagens, "nivel_minimo": self.nivel_minimo,
                 "categorias": self.categorias, "pedidos": list(self.pedidos), "acoes": self.acoes,
                 "encaminhamento": self.encaminhamento, "ja_perguntou": self.ja_perguntou,
-                "ultima_resposta": resposta, "caso": self.caso,
+                "ultima_resposta": resposta, "caso": self.caso, "voltou": self.voltou,
                 "respostas_data": self.respostas_data, "ultimas_perguntas": self.perguntas,
                 "atraso_recusado": self.atraso_recusado, "sintomas_novos": self.sintomas_novos}
 
@@ -328,7 +329,7 @@ class Atendimento:
             self.encaminhamento = {
                 "motivo": motivo,
                 "resumo": resumo,
-                "prioridade": "alta" if "Reação adversa" in self.categorias or self.caso else "normal",
+                "prioridade": "alta" if "Reação adversa" in self.categorias or self.voltou else "normal",
                 "categorias": list(self.categorias),
                 "pedidos": list(self.pedidos),
                 "falta": list(self.faltando),
@@ -385,7 +386,7 @@ class Atendimento:
         contatos = pedidos.historico(numero)
         self.anotar_historico(numero, contatos, motivo)
         self.conferir_volta()
-        return {"contatos_anteriores": [c["categoria"] for c in contatos], "cliente_voltando": bool(self.caso)}
+        return {"contatos_anteriores": [c["categoria"] for c in contatos], "cliente_voltando": self.voltou}
 
     def anotar_historico(self, numero, contatos, motivo):
         if numero in self.historicos_vistos:
@@ -415,7 +416,7 @@ class Atendimento:
                 return
 
     def passar_volta(self, numero, contatos, varios_pedidos):
-        self.caso = ABERTO
+        self.caso, self.voltou = ABERTO, True
         if numero not in self.pedidos:
             self.consultar_pedido(numero, "conferir se o cliente está voltando")
         self.anotar_historico(numero, pedidos.historico(numero), "conferência automática do código")

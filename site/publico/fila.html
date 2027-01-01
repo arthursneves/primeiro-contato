@@ -19,16 +19,20 @@
 <main>
   <div id="tela-fila">
   <div class="topo-pagina"><div class="largura">
+    <p class="visao">O que o atendente vê</p>
     <h1>O que precisa de uma pessoa, em ordem</h1>
-    <p class="abertura">O agente organiza cada caso para o atendente decidir. Os casos são fictícios e os resultados vêm só de gravações reais do agente.</p>
+    <p class="abertura">O agente organiza cada caso para o atendente decidir. Os casos são fictícios. Os resultados vêm de gravações reais do agente e das conversas que você tiver com ele.</p>
   </div></div>
   <div class="largura">
     <p class="recado" id="recado" role="status">Carregando os casos...</p>
 
     <div id="conteudo-fila" hidden>
     <section id="secao-ao-vivo" hidden>
-      <h2>Seu caso ao vivo</h2>
+      <h2 id="titulo-vivos" tabindex="-1">Seus casos ao vivo</h2>
+      <p class="menor">Cada conversa sua com o agente é um caso. Os 5 últimos ficam só neste navegador, por até 24 horas depois da última mensagem. A ordem é a mesma dos casos gravados.</p>
       <ol class="fila" id="lista-ao-vivo"></ol>
+      <p id="so-resolvidos" hidden>Nenhum em andamento. Os que você confirmou estão em "Casos resolvidos", mais abaixo.</p>
+      <button type="button" id="apagar-todos">Apagar todos</button>
     </section>
 
     <section>
@@ -46,7 +50,7 @@
     <section>
       <h2 id="titulo-resolvidos" tabindex="-1">Casos resolvidos</h2>
       <p class="menor">Um caso só entra aqui quando o cliente confirma que deu certo.</p>
-      <p id="sem-resolvidos">Nenhum dos seis exemplos gravados inclui a confirmação do cliente. Para ver um caso fechar, escreva ao agente como quem volta pelo mesmo problema e depois confirme que deu certo. <a href="/agente">Ir para o Agente</a></p>
+      <p id="sem-resolvidos">Nenhum dos seis exemplos gravados inclui a confirmação do cliente. Para ver um caso fechar, escreva ao agente e, depois da resposta dele, confirme: "Deu certo!". <a href="/agente">Ir para o Agente</a></p>
       <div id="resolvido-ao-vivo"></div>
       <ul id="resolvidos"></ul>
     </section>
@@ -70,6 +74,7 @@
   <div id="tela-caso" class="largura" hidden></div>
 </main>
 <footer><div class="largura">Projeto de processo seletivo. Pedidos, casos e decisões são fictícios.</div></footer>
+<script src="/casos.js"></script>
 <script src="/fila.js"></script>
 </body>
 </html>

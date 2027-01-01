@@ -358,10 +358,71 @@ class AoVivo(Base):
         e, _ = self.equipe("Agora foi resolvido, obrigada!", conversa=r["conversa"])
         self.assertEqual((e["lugar"], e["resolvido"]), ("reacao", None))
 
+    def ler(self, nome):
+        return (AQUI / "publico" / nome).read_text(encoding="utf-8")
+
+    def test_toda_conversa_vira_um_caso(self):
+        # Sempre vem exatamente um dos três: o caso da fila, o resolvido ou um resumo.
+        def qual(e):
+            return [c for c in ("caso", "resolvido", "resumo") if e[c]]
+        e, r = self.equipe("Cadê meu pedido?", usar("consultar_politica", categorias=["Rastreio"], entendimento="x"), {"content": "?"})
+        self.assertEqual((qual(e), e["resumo"]["grupo"], e["resumo"]["titulo"]), (["resumo"], "aguarda_cliente", "Rastreio"))
+        e = fila.para_a_equipe(self.enviar("Cadê o PED-1001? Meu CPF é 000.111.222-33")[1])
+        self.assertEqual((qual(e), e["resumo"]["grupo"]), (["resumo"], "sozinho"))
+        self.assertNotIn("000.111", json.dumps(e))
+        self.assertEqual(qual(self.equipe("Não reconheço essa cobrança")[0]), ["caso"])
+        _, r = self.enviar()
+        e, r = self.equipe("Deu certo!", conversa=r["conversa"])
+        self.assertEqual((qual(e), e["lugar"], e["resolvido"]["alertas"]), (["resolvido"], "resolvido", []))
+
+    def test_ordem_dos_casos_ao_vivo_e_a_dos_gravados(self):
+        self.assertEqual(fila.ORDEM, [*fila.GRUPOS, "aguarda_cliente", "sozinho", "resolvido"])
+        lugares = [self.equipe(m)[0]["ordem"] for m in ("O perfume do PED-1003 me deu coceira", "Não reconheço essa cobrança")]
+        self.assertEqual(lugares, [0, 3])
+        self.assertIn("a.ordem - b.ordem", self.ler("fila.js"))
+
+    def test_acao_pendente_avisa_a_pessoa_no_caso_resolvido(self):
+        _, r = self.avaria()
+        e, r = self.equipe("Deu certo!", conversa=r["conversa"])
+        self.assertEqual(e["resolvido"]["alertas"], [["Conferir a ação", "O cliente disse que deu certo. Confira se a ação ainda é necessária."]])
+        e, _ = self.equipe("Vazou de novo", conversa=r["conversa"], *[usar("consultar_politica", categorias=["Avaria ou vazamento"], entendimento="x"), {"content": "ok"}])
+        self.assertEqual(e["lugar"], "aprovacao")      # reaberto: volta para o lugar de antes, e não para "cliente que volta"
+        self.assertNotIn("deu certo", json.dumps(e["caso"]["alertas"]))
+
+    def test_so_pessoa_continua_na_fila(self):
+        for mensagem, lugar in (("O perfume do PED-1003 me deu coceira", "reacao"), ("Não reconheço essa cobrança", "pessoa")):
+            _, r = self.equipe(mensagem)
+            e, r = self.equipe("Deu certo!", conversa=r["conversa"])
+            self.assertEqual((e["lugar"], e["resolvido"]), (lugar, None))
+            self.assertIn("só uma pessoa da nossa equipe pode encerrar", r["resposta"])
+
+    def test_navegador_recebe_as_mensagens_sem_dados_pessoais(self):
+        _, r = self.enviar("Cadê o PED-1001? Meu CPF é 000.111.222-33")
+        self.assertEqual(r["mensagens"], ["Cadê o PED-1001? Meu CPF é [CPF]"])
+        _, r = self.enviar("Deu certo!", conversa=r["conversa"], chamar=proibido)
+        self.assertEqual(r["mensagens"], ["Cadê o PED-1001? Meu CPF é [CPF]", "Deu certo!"])
+
+    def test_casos_ficam_so_no_navegador_com_limites(self):
+        casos = self.ler("casos.js")
+        self.assertIn("MAXIMO_DE_CASOS = 5;", casos)
+        self.assertIn("CASO_VALE_POR = 24 * 60 * 60 * 1000;", casos)
+        self.assertEqual(protecao.VALIDADE, 24 * 60 * 60)  # o botão "Continuar" não pode durar menos que o caso
+        self.assertNotIn("fetch", casos)
+        for tela in ("fila", "agente"):
+            html = self.ler(tela + ".html")
+            self.assertLess(html.index("/casos.js"), html.index(f"/{tela}.js"))  # precisa vir antes
+
+    def test_etiquetas_dizem_quem_ve(self):
+        for tela, etiquetas in (("agente", ["O que o cliente vê", "Bastidores: o cliente não vê"]), ("fila", ["O que o atendente vê"]),
+                                ("index", ["O que a liderança vê"])):
+            for etiqueta in etiquetas:
+                self.assertIn(f'<p class="visao">{etiqueta}</p>', self.ler(tela + ".html"))
+
     def test_telas_mostram_o_mesmo_selo_e_a_explicacao(self):
         fila_js, agente_js, fila_html = [(AQUI / "publico" / n).read_text(encoding="utf-8") for n in ("fila.js", "agente.js", "fila.html")]
-        for codigo in (fila_js, agente_js):
-            self.assertIn('"✓ Resolvido: o cliente confirmou"', codigo)
+        for codigo in (fila_js, agente_js):  # o texto do selo fica em um lugar só: casos.js
+            self.assertIn("SELO_RESOLVIDO", codigo)
+        self.assertIn('SELO_RESOLVIDO = "✓ Resolvido: o cliente confirmou"', self.ler("casos.js"))
         self.assertIn('addEventListener("storage"', fila_js)  # a fila aberta em outra aba se atualiza
         self.assertNotIn("Casos resolvidos:", fila_js + fila_html)
         self.assertIn("Nenhum dos seis exemplos gravados inclui a confirmação do cliente.", fila_html)

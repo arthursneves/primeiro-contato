@@ -15,7 +15,7 @@ from datetime import datetime, timezone
 
 MENSAGENS_POR_VISITANTE = 15  # por dia e por conexão: várias pessoas podem usar a mesma rede
 CHAMADAS_POR_DIA = 80         # o plano grátis dá 100; sobra uma folga
-VALIDADE = 2 * 60 * 60        # a conversa vale por 2 horas
+VALIDADE = 24 * 60 * 60       # a conversa vale por 24 horas, como os casos guardados no navegador
 
 
 # ---------- 1. Memória da conversa protegida contra alteração ----------

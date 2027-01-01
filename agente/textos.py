@@ -13,6 +13,21 @@ VAZIA = "Oi! Como posso te ajudar?"
 ELOGIO = "Que mensagem boa de ler! Obrigado pelo carinho."
 RESOLVIDO = "Que bom que deu certo! Obrigado por confirmar. Se precisar, é só chamar."
 
+# ---------- "Deu certo" em um assunto que só uma pessoa encerra ----------
+_NAO_FECHO = "Que bom ter essa notícia, e obrigado por avisar! Mesmo assim, {} Por isso, seu caso continua aberto com ela. {}"
+NAO_FECHA = {
+    "Reação adversa": _NAO_FECHO.format(
+        "quando um produto causa reação, só uma pessoa da nossa equipe pode encerrar, depois de conferir tudo com cuidado.",
+        "Enquanto isso, suspenda o uso do produto. Se estiver passando mal, procure um serviço de saúde."),
+    "Dúvida de saúde": _NAO_FECHO.format(
+        "quando envolve saúde, só uma pessoa da nossa equipe pode encerrar, depois de responder você.",
+        "Espere a resposta dela antes de usar."),
+    "Cobrança não reconhecida": _NAO_FECHO.format(
+        "quando há uma cobrança que você não reconheceu, só uma pessoa da nossa equipe pode encerrar, para proteger você.",
+        "Não envie senha nem dados do cartão por aqui."),
+}
+CONFERIR_ACAO = "O cliente disse que deu certo. Confira se a ação ainda é necessária."  # só a equipe lê
+
 # ---------- Quando o cliente só agradece ou diz "ok" ----------
 POR_NADA = "Por nada! Se precisar de mais alguma coisa, é só chamar."
 POR_NADA_EQUIPE = "Por nada! Seu caso continua com a nossa equipe."

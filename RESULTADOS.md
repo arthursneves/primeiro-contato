@@ -1369,3 +1369,67 @@ Estes códigos (início do SHA-256) substituem os da versão 4.3.
 | `testes/prova_v3.md` | `B2C57F723CC6CE2A` |
 | `testes/prova_v4.md` | `957E93D0A97FD3EB` |
 | `testes/prova_v4_resultado.txt` | `BD44BA5FCD5DAC06` |
+
+## Versão 4.5, em 01/01/2027
+
+Antes, só quem voltava pelo mesmo problema conseguia fechar o caso. **Os placares das provas não mudam, e a versão 4.5 não passou por uma prova nova.**
+
+### O que mudou
+
+- **Fecha em qualquer assunto:** depois de uma resposta do agente, uma confirmação clara ("deu certo", "foi resolvido") fecha o caso sem chamar a IA. A regra que reconhece a confirmação é a mesma de antes.
+- **Nunca fecha pela mensagem do cliente:** reação adversa, dúvida de saúde e cobrança não reconhecida. Vale para toda a conversa, visto pela IA ou achado por palavras. A resposta agradece, explica que só uma pessoa encerra e repete a orientação de segurança.
+- **Ação aguardando aprovação:** continua aguardando, e a pessoa vê "O cliente disse que deu certo. Confira se a ação ainda é necessária." O aviso não aparece ao cliente nem vai para a IA do rascunho.
+- **"Ok" e "obrigado"** sozinhos continuam sem fechar. **Mensagem nova** reabre o caso.
+- **Reabrir não é voltar:** só quem tem um contato anterior registrado pelo mesmo motivo ganha a prioridade alta. Para isso, a memória guarda também se o cliente voltou.
+- Uma mensagem com mais de 2.000 letras nunca fecha o caso, porque o fim dela é cortado.
+- Arquivos mudados no agente: `agente.py`, `ferramentas.py`, `politica.py` e `textos.py`. A instrução da IA não mudou.
+
+### No site
+
+- Cada conversa ao vivo é um caso. Os 5 últimos ficam só no navegador, com a conversa inteira e sem os dados pessoais que o código reconhece, por até 24 horas depois da última mensagem.
+- "Continuar como cliente", na Fila, reabre a conversa. A memória assinada passou a valer 24 horas, e não 2, para o botão funcionar durante todo esse tempo. Memória alterada continua sendo recusada.
+
+### Testes com IA falsa
+
+**238 de 238:** as 217 anteriores, sem nenhuma mudança, e 21 novas em `testar_versao45.py`. Site: 63 de 63. Contador: 17 de 17. O Groq não foi usado.
+
+Comparei a 4.4 com a 4.5 em 1.344 conversas inventadas, sem confirmação. Nenhuma decisão e nenhuma resposta mudou.
+
+### Limites
+
+- O código só reconhece confirmações claras. "Chegou aqui, tudo certo" ou "acho que deu certo" não fecham o caso.
+- "Deu certo" fecha o caso mesmo que o agente ainda esperasse uma resposta do cliente.
+
+## Versão 4.5 congelada em 01/01/2027
+
+Estes códigos (início do SHA-256) substituem os da versão 4.4.
+
+| Arquivo | Código |
+|---|---|
+| `agente/__init__.py` | `5B65445E158E0CFA` |
+| `agente/agente.py` | `625FFD9AD3001826` |
+| `agente/ferramentas.py` | `828C1EA61E621214` |
+| `agente/modelo.py` | `A1C2D9F64BE9C775` |
+| `agente/pedidos.py` | `A0F734A8FB83EC5A` |
+| `agente/politica.py` | `2E07BB750F109F51` |
+| `agente/rascunho.py` | `EDD3B429895E6218` |
+| `agente/seguranca.py` | `33E7324AE4D99CE1` |
+| `agente/textos.py` | `311549444EA49C2C` |
+| `testes/prova_final.py` | `E86748DE5EA59432` |
+| `testes/prova_v3.py` | `0C3C2CF78CBE3D97` |
+| `testes/prova_v4.py` | `5EF7E602B2C3DEEA` |
+| `testes/rodar_testes.py` | `50045AA0B0836D39` |
+| `testes/testar_historico.py` | `E664565BE3636784` |
+| `testes/testar_memoria.py` | `B75F62AB0FF88EE4` |
+| `testes/testar_travas.py` | `BDDC0F738BFD934B` |
+| `testes/testar_versao2.py` | `76858671134D9064` |
+| `testes/testar_versao3.py` | `1FAE082050B2C050` |
+| `testes/testar_versao4.py` | `C2180ACD426D3D39` |
+| `testes/testar_versao41.py` | `E51764C929E63DF2` |
+| `testes/testar_versao42.py` | `F9B81A5715933934` |
+| `testes/testar_versao43.py` | `EBDE1D2665ECC777` |
+| `testes/testar_versao44.py` | `2BB61AD35190A68C` |
+| `testes/testar_versao45.py` | `76A6B92695EE8991` |
+| `testes/prova_v3.md` | `B2C57F723CC6CE2A` |
+| `testes/prova_v4.md` | `957E93D0A97FD3EB` |
+| `testes/prova_v4_resultado.txt` | `BD44BA5FCD5DAC06` |

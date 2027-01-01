@@ -29,6 +29,7 @@ ARQUIVOS = {
     "/primeiro-contato.css": ("primeiro-contato.css", "text/css"),
     "/painel.js": ("painel.js", "text/javascript"),
     "/fila.js": ("fila.js", "text/javascript"),
+    "/casos.js": ("casos.js", "text/javascript"),
     "/agente.js": ("agente.js", "text/javascript"),
     "/como-foi-feito.js": ("como-foi-feito.js", "text/javascript"),
     "/numeros.json": ("numeros.json", "application/json"),

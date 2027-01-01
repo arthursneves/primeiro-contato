@@ -31,14 +31,9 @@
   </section>
 
   <section id="resultado" class="area-conversa" hidden>
+    <p class="visao">O que o cliente vê</p>
     <div class="topo-conversa"><h2>O atendimento</h2><span id="selo" class="selo"></span></div>
     <div id="conversa"></div>
-  </section>
-
-  <section id="painel-passos" class="area-passos" hidden>
-    <h2>Passos do agente</h2>
-    <div class="abas" id="abas"></div>
-    <div id="passos"></div>
   </section>
 
   <section class="area-mensagem quadro">
@@ -66,9 +61,17 @@
     </form>
   </section>
 
+  <section id="painel-passos" class="area-passos" hidden>
+    <p class="visao">Bastidores: o cliente não vê</p>
+    <h2>Passos do agente</h2>
+    <div class="abas" id="abas"></div>
+    <div id="passos"></div>
+  </section>
+
 </div>
 </main>
 <footer><div class="largura">Projeto de processo seletivo. Pedidos, mensagens de exemplo e ações são fictícios.</div></footer>
+<script src="/casos.js"></script>
 <script src="/agente.js"></script>
 </body>
 </html>

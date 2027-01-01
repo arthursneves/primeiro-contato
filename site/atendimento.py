@@ -130,6 +130,7 @@ def responder(corpo, visitante, chamar=groq_do_site):
 
     tela = para_a_tela(resultado)
     tela["conversa"] = assinar(resultado["conversa"])
+    tela["mensagens"] = resultado["conversa"]["mensagens"]  # sem os dados pessoais: é o que o navegador guarda
     try:
         tela["mensagens_restantes"] = limites.situacao(visitante, MAX_PASSOS)["mensagens_restantes"]
     except ErroContador:

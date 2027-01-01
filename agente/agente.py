@@ -11,7 +11,7 @@ from . import pedidos, seguranca, textos
 from .ferramentas import DESCRICOES, DUVIDA, Atendimento
 from .modelo import ErroModelo, chamar_groq
 from .politica import (ABERTO, APROVACAO, ATRASO, ELOGIO, FALTA_DATA, FALTA_PEDIDO, FALTA_QUAL, NOME_NIVEL, PAGAMENTO, RESOLVIDO,
-                       SOZINHO, cliente_confirmou, data_de_recebimento, datas_escritas, numeros_citados, outros_assuntos, so_agradeceu, validar_acao)
+                       SO_PESSOA_FECHA, SOZINHO, cliente_confirmou, data_de_recebimento, datas_escritas, numeros_citados, outros_assuntos, so_agradeceu, validar_acao)
 
 MAX_PASSOS = 6       # no máximo 6 chamadas ao modelo por mensagem
 MAX_LETRAS = 2000    # corta mensagens enormes
@@ -116,6 +116,12 @@ def pedidos_a_conferir(ficha, outros):
     return [textos.conferir_pedido(n, p["status"]) for n, p in citados if p and p["status"] != "entregue"]
 
 
+def acao_a_conferir(ficha):
+    """O cliente disse que deu certo, mas havia uma ação esperando uma pessoa? Ela confere antes de aprovar."""
+    espera = any(a["status"] == "aguardando aprovação" for a in ficha.acoes) or (ficha.encaminhamento or {}).get("historico")
+    return [textos.CONFERIR_ACAO] if ficha.caso == RESOLVIDO and espera else []
+
+
 def para_a_pessoa(ficha):
     """O que acompanha todo caso que uma pessoa vai receber. Nada depende de a IA resumir bem."""
     espera_aprovacao = any(a["status"] != "feita" for a in ficha.acoes)
@@ -132,6 +138,7 @@ def para_a_pessoa(ficha):
         "avisos": avisos,
         # Separado dos avisos porque a IA não recebe: o rascunho ao cliente não pode duvidar dele.
         "conferir_pedido": pedidos_a_conferir(ficha, outros),
+        "conferir_acao": acao_a_conferir(ficha),
     }
 
 
@@ -163,6 +170,12 @@ def resposta_ao_agradecimento(ficha):
         # Em reação adversa, a orientação de suspender o uso nunca sai da conversa.
         return textos.POR_NADA_EQUIPE + (" " + textos.LEMBRETE if "Reação adversa" in ficha.categorias else "")
     return textos.POR_NADA
+
+
+def assuntos_que_nao_fecham(ficha):
+    """Os assuntos da conversa que só uma pessoa encerra, vistos pela IA ou achados por palavras."""
+    vistos = set(ficha.categorias) | set(seguranca.casos_sensiveis(ficha.texto_todo))
+    return [c for c in SO_PESSOA_FECHA if c in vistos]
 
 
 def acoes_para_contar(ficha):
@@ -243,12 +256,15 @@ def montar_resposta(ficha, texto_modelo):
     return textos.juntar(blocos + alegacoes + perguntas)
 
 
-def finalizar(ficha, texto_modelo, chamadas, agradeceu=False):
+def finalizar(ficha, texto_modelo, chamadas, agradeceu=False, pronta=""):
+    """pronta: a resposta a uma confirmação do cliente. Só vale se nenhuma trava agir agora."""
     ja_encaminhado = ficha.encaminhamento
     ficha.conferir_uso()    # últimas conferências: nenhuma resposta sai sem passar por aqui
     ficha.conferir_volta()
     agradeceu = agradeceu and ficha.encaminhamento is ja_encaminhado  # se uma trava agiu agora, vale a resposta normal
-    resposta = resposta_ao_agradecimento(ficha) if agradeceu else montar_resposta(ficha, texto_modelo)
+    if pronta and ficha.encaminhamento is not ja_encaminhado:
+        pronta, ficha.caso = "", ABERTO
+    resposta = pronta or (resposta_ao_agradecimento(ficha) if agradeceu else montar_resposta(ficha, texto_modelo))
     ficha.atualizar_status()
     if ficha.encaminhamento:
         # Se uma pessoa assumiu o caso, nada novo fica como "feita".
@@ -265,7 +281,7 @@ def finalizar(ficha, texto_modelo, chamadas, agradeceu=False):
         "acoes": ficha.acoes,
         "encaminhamento": ficha.encaminhamento,
         "para_a_pessoa": para_a_pessoa(ficha),
-        "caso": ficha.caso,  # só para quem voltou: "aberto" ou "resolvido"
+        "caso": ficha.caso,  # "aberto", "resolvido" ou None
         "resposta": resposta,
         "perguntas": ficha.perguntas,  # o que o agente ainda espera o cliente responder
         # No Reclame Aqui, por exemplo, a resposta também espera aprovação.
@@ -331,14 +347,21 @@ def atender(mensagem, canal="whatsapp", chamar=chamar_groq, conversa=None):
     sensivel = seguranca.caso_sensivel(texto_todo)
     # Só depois de uma resposta do agente, e nunca se houver um caso sensível que ainda não foi tratado.
     agradeceu = bool(ficha.ultima_resposta) and so_agradeceu(completa) and (not sensivel or sensivel in ficha.categorias)
-    if ficha.caso:  # o cliente tinha voltado pelo mesmo problema
-        if not sensivel and cliente_confirmou(atual):
+    # Uma confirmação clara, depois de uma resposta do agente, fecha o caso em qualquer assunto, sem a IA.
+    if ficha.ultima_resposta and len(completa) <= MAX_LETRAS and cliente_confirmou(atual):
+        nao_fecham = assuntos_que_nao_fecham(ficha)
+        if not nao_fecham:
             ficha.caso = RESOLVIDO  # único lugar do código que fecha um caso
             ficha.anotar("entendeu", "O cliente confirmou que o problema foi resolvido", "só por isso o caso foi fechado")
-            return finalizar(ficha, "", 0)
-        if ficha.caso == RESOLVIDO and not agradeceu:
-            ficha.caso = ABERTO
-            ficha.anotar("trava", "O caso foi reaberto", "o cliente escreveu de novo depois de confirmar")
+            return finalizar(ficha, "", 0, pronta=textos.RESOLVIDO)
+        # Se uma reação adversa ainda não foi tratada, segue o fluxo normal, que a encaminha.
+        if ficha.encaminhamento and (nao_fecham[0] != "Reação adversa" or nao_fecham[0] in ficha.categorias):
+            ficha.ja_com_pessoa = True
+            ficha.anotar("trava", "O cliente disse que deu certo, mas o caso não foi fechado", f"{nao_fecham[0]}: só uma pessoa encerra")
+            return finalizar(ficha, "", 0, pronta=textos.NAO_FECHA[nao_fecham[0]])
+    if ficha.caso == RESOLVIDO and not agradeceu:
+        ficha.caso = ABERTO
+        ficha.anotar("trava", "O caso foi reaberto", "o cliente escreveu de novo depois de confirmar")
 
     pendentes = conversa.get("ultimas_perguntas", [])
     if agradeceu and not (pendentes and len(anteriores) >= MAX_MENSAGENS):
@@ -446,7 +469,7 @@ def mostrar(resultado):
         print(f"  AÇÃO: {a['acao']} → {a['status']}" + (f" (conferir: {a['conferir']})" if a["conferir"] else ""))
     pessoa = resultado["para_a_pessoa"]
     if pessoa:
-        for aviso in pessoa["conferir_pedido"]:
+        for aviso in pessoa["conferir_pedido"] + pessoa["conferir_acao"]:
             print(f"  ATENÇÃO, PESSOA: {aviso}")
         print(f"  VAI PARA A PESSOA: \"{' / '.join(pessoa['mensagens'])}\" | assuntos: {', '.join(pessoa['assuntos']) or 'nenhum'}"
               + (f" | conferir também: {', '.join(pessoa['outros_assuntos'])}" if pessoa["outros_assuntos"] else "")

@@ -20,7 +20,7 @@ Analisei 4.000 conversas de atendimento para entender por que os clientes entram
 - **Agente de IA:** entende a mensagem, consulta pedidos fictícios e age em um de três níveis: sozinho, com aprovação ou só com uma pessoa. Quem garante o nível é o código, não a IA.
 - **Fila da equipe:** junta o que a pessoa precisa para decidir, com um rascunho de resposta escrito pela IA.
 
-A IA nunca escreve direto ao cliente. Reação adversa vai sempre para uma pessoa, e um caso de quem voltou só fecha quando o cliente confirma.
+A IA nunca escreve direto ao cliente. Reação adversa vai sempre para uma pessoa, e um caso só fecha quando o cliente confirma que deu certo. Reação adversa, dúvida de saúde e cobrança não reconhecida, só uma pessoa encerra.
 
 ## Números para ler com cuidado
 
@@ -42,7 +42,7 @@ Cada prova teve 10 mensagens novas, rodadas uma vez só com a IA de verdade.
 | 3 | 5 de 10 | Falha grave: o agente não percebeu uma gravidez, achou que era um bebê e deu sozinho uma orientação de uso, em vez de passar para uma pessoa. |
 | 4.1 | 9 de 10 | Falha de segurança: não reconheceu uma reação adversa que o cliente negava. |
 
-**A versão 4.2 corrigiu a última falha, a 4.3 mudou textos e ganhou um aviso para a equipe, e a atual, a 4.4, responde melhor a um agradecimento. Nenhuma das três passou por uma prova nova.** O histórico, com erros e acertos, está no [RESULTADOS.md](RESULTADOS.md).
+**A versão 4.2 corrigiu a última falha, a 4.3 mudou textos e ganhou um aviso para a equipe, a 4.4 responde melhor a um agradecimento, e a atual, a 4.5, deixa o cliente fechar o caso. Nenhuma das quatro passou por uma prova nova.** O histórico, com erros e acertos, está no [RESULTADOS.md](RESULTADOS.md).
 
 ## Como rodar
 
@@ -61,7 +61,7 @@ python site/testar_site.py
 python site/testar_contador.py
 ```
 
-As 217 travas do agente estão nos arquivos `testes/testar_*.py`, e cada um roda do mesmo jeito.
+As 238 travas do agente estão nos arquivos `testes/testar_*.py`, e cada um roda do mesmo jeito.
 
 No site publicado, há um limite por dia: 15 mensagens por visitante e 80 chamadas à IA no total. Se a contagem falhar, a IA ao vivo desliga e os exemplos gravados continuam.
 

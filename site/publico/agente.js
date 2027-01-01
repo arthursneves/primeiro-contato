@@ -4,8 +4,9 @@ let conversa = null;  // memória assinada pelo servidor; o navegador só guarda
 let exemplos = [];
 let ocupado = false;
 let avisoDoDia = ""; // cota acabada ou IA desligada
-let turnos = [];     // respostas do agente nesta conversa, para mostrar os passos de cada uma
-let inicio = 0;       // hora em que esta conversa começou: a Fila usa para saber se é outro caso
+let turnos = [];     // { cliente, r }: cada mensagem e a resposta do agente, com os passos
+let atual = null;     // o caso desta conversa: { id, inicio, guardado_em }
+let semCaso = false;  // o endereço pediu um caso que não está mais aqui
 let vez = 0;          // evita que uma resposta atrasada apareça na conversa errada
 
 // Cria um elemento. O texto entra sempre como texto, nunca como código HTML.
@@ -63,7 +64,7 @@ function mostrarPassos(r) {
 
   const p = r.para_a_pessoa;
   const recebe = p ? [linhaDoPasso("O que a pessoa recebe", [
-    ...(p.conferir_pedido || []).map((a) => ["⚠ " + a, ""]),  // as gravações antigas não têm este campo
+    ...[...(p.conferir_acao || []), ...(p.conferir_pedido || [])].map((a) => ["⚠ " + a, ""]),  // as gravações antigas não têm este campo
     ["Mensagem do cliente, com os dados pessoais reconhecidos escondidos", p.mensagens.join(" / ")],
     ["Assuntos", p.assuntos.join(", ")],
     ...p.avisos.map((a) => ["⚠ " + a, ""]),
@@ -108,12 +109,12 @@ function mostrarTurno(posicao) {
     b.addEventListener("click", () => { mostrarTurno(i); $("abas").children[i].focus(); });
     return b;
   })));
-  $("passos").replaceChildren(mostrarPassos(turnos[posicao]));
+  $("passos").replaceChildren(mostrarPassos(turnos[posicao].r));
 }
 
-function responder(r) {
+function responder(r, cliente) {
   $("conversa").append(fala("agente", r.resposta));
-  turnos.push(r);
+  turnos.push({ cliente, r });
   mostrarTurno(turnos.length - 1);
 }
 
@@ -127,62 +128,99 @@ function limpar(selo, classe) {
 }
 
 // ---------- O que acontece agora ----------
-// Junta o que o agente viu em todas as mensagens desta conversa e guarda só neste navegador.
-// A tela da Fila lê daqui. Nada vai para o servidor.
-const CHAVE_DO_CASO = "primeiro-contato:caso-ao-vivo";
+// Guarda a conversa inteira só neste navegador (casos.js). A tela da Fila lê daqui. Nada vai para o servidor.
+function guardarConversa(r) {
+  // O que fica guardado é o texto sem os dados pessoais, como o servidor devolveu.
+  // Se um dado estava partido em duas mensagens, o servidor juntou as anteriores em uma só.
+  const juntas = turnos.length - r.mensagens.length;
+  turnos.forEach((t, i) => { t.cliente = i < juntas ? "[mensagem com dados pessoais escondidos]" : r.mensagens[i - juntas]; });
 
-const SELO_RESOLVIDO = "✓ Resolvido: o cliente confirmou";
-
-function guardar(caso) {
-  localStorage.setItem(CHAVE_DO_CASO, JSON.stringify({ ...caso, ao_vivo: true, inicio, guardado_em: Date.now() }));
+  const e = r.equipe;
+  const ficha = { ...(e.caso || e.resolvido || e.resumo) };
+  if (!e.resolvido) {  // junta o que o agente viu em todas as mensagens
+    for (const campo of e.caso ? ["alertas", "entendeu", "consultou", "travas"] : ["alertas"]) {
+      const vistos = new Map(turnos.filter((t) => t.r.equipe).flatMap((t) => t.r.equipe.dos_passos[campo]).map((x) => [JSON.stringify(x), x]));
+      ficha[campo] = [...vistos.values()];
+    }
+  }
+  atual.guardado_em = Date.now();
+  guardarCaso({ ...atual, conversa: r.conversa, lugar: e.lugar, ordem: e.ordem, ficha,
+    // A memória assinada vai uma vez só. Dos passos, fica o que a tela precisa para mostrar de novo.
+    turnos: turnos.map(({ cliente, r: cada }) => ({ cliente, r: { ...cada, conversa: undefined, mensagens: undefined,
+      equipe: cada.equipe && { lugar: cada.equipe.lugar, agora: cada.equipe.agora, dos_passos: cada.equipe.dos_passos } } })) });
+  // Com o caso no endereço, recarregar ou voltar para esta tela não perde a conversa.
+  history.replaceState(null, "", "/agente?caso=" + atual.id);
 }
 
-function guardarCaso(caso) {
-  const juntos = {};
-  for (const campo of ["alertas", "entendeu", "consultou", "travas"]) {
-    const vistos = new Map(turnos.filter((r) => r.equipe).flatMap((r) => r.equipe.dos_passos[campo]).map((x) => [JSON.stringify(x), x]));
-    juntos[campo] = [...vistos.values()];
-  }
-  guardar({ ...caso, ...juntos });
+function bastidores() {
+  return criar("p", "visao", "Bastidores: o cliente não vê");
+}
+
+function linkDaFila(texto, classe) {
+  const link = criar("a", classe, texto);
+  link.href = "/fila#" + atual.id;
+  return link;
 }
 
 // O selo fica logo abaixo da resposta que fechou o caso. Um "valeu" depois não cria outro.
-function mostrarResolvido(resolvido) {
+function mostrarResolvido(guardado) {
   if (document.querySelector(".fechou")) return;
   const quadro = criar("section", "fechou");
   quadro.setAttribute("role", "status");
-  quadro.append(criar("span", "selo fechado", SELO_RESOLVIDO));
+  quadro.append(bastidores(), criar("span", "selo fechado", SELO_RESOLVIDO));
+  if (guardado) quadro.append(linkDaFila("Ver na Fila", ""));
   $("conversa").append(quadro);
-  if (!resolvido) return;
-  guardar({ ...resolvido, resolvido: true });
-  const link = criar("a", "", "Ver na Fila");
-  link.href = "/fila#ao-vivo";
-  link.target = "_blank";  // em outra aba, para a conversa não se perder
-  quadro.append(link, criar("p", "menor", "Abre em outra aba. O caso fica só neste navegador, por até 24 horas."));
 }
 
-// Se algo falhar aqui, a conversa continua como estava, só sem este quadro ou sem o botão.
-function mostrarAgora(r) {
-  try {
-    document.querySelector(".agora")?.remove();  // só vale o quadro da última mensagem
-    const e = r.equipe;
-    if (!e) return;
-    if (e.lugar === "resolvido") { mostrarResolvido(e.resolvido); return; }
-    document.querySelector(".fechou")?.remove();  // o cliente voltou a reclamar: o caso não está mais resolvido
-    if (!e.agora) return;
-    const quadro = criar("section", "agora");
-    quadro.append(criar("h3", "", "O que acontece agora"), criar("p", "", e.agora));
-    $("conversa").append(quadro);
-    if (!e.caso) return;
-    guardarCaso(e.caso);
-    const link = criar("a", "botao-comum", "Ver como isso chega à equipe");
-    link.href = "/fila#ao-vivo";
-    link.target = "_blank";  // em outra aba, para a conversa não se perder
-    quadro.append(link, criar("p", "menor", "Abre em outra aba. O caso fica só neste navegador, por até 24 horas, e ninguém da empresa recebe."));
-  } catch (erro) {
-    console.warn("Não consegui mostrar o caso ao vivo:", erro);
+// novo = false quando a tela só está mostrando de novo uma conversa já guardada.
+// Se algo falhar aqui, a conversa continua como estava, só sem este quadro ou sem o link.
+function mostrarAgora(r, novo = true) {
+  const e = r.equipe;
+  document.querySelector(".agora")?.remove();  // só vale o quadro da última mensagem
+  if (!e) return;
+  let guardado = true;
+  if (novo) {
+    try { guardarConversa(r); } catch (erro) { guardado = false; console.warn("Não consegui guardar o caso:", erro); }
   }
+  if (e.lugar === "resolvido") { mostrarResolvido(guardado); return; }
+  document.querySelector(".fechou")?.remove();  // o cliente voltou a escrever: o caso não está mais resolvido
+  if (!e.agora && !guardado) return;
+  const quadro = criar("section", "agora");
+  quadro.append(bastidores());
+  if (e.agora) quadro.append(criar("h3", "", "O que acontece agora"), criar("p", "", e.agora));
+  const comPessoa = !["sozinho", "aguarda_cliente"].includes(e.lugar);
+  if (guardado) {
+    quadro.append(linkDaFila(comPessoa ? "Ver como isso chega à equipe" : "Ver este caso na Fila", comPessoa ? "botao-comum" : ""),
+      criar("p", "menor", "O caso fica só neste navegador, por até 24 horas, e ninguém da empresa recebe. Na Fila, um botão traz você de volta para esta conversa."));
+  }
+  $("conversa").append(quadro);
 }
+
+// ---------- Continuar um caso guardado ----------
+function abrirCaso(caso) {
+  novaConversa();
+  limpar("Ao vivo", "vivo");
+  atual = { id: caso.id, inicio: caso.inicio, guardado_em: caso.guardado_em };
+  for (const t of caso.turnos) {
+    $("conversa").append(fala("cliente", t.cliente));
+    responder(t.r, t.cliente);
+    mostrarAgora(t.r, false);
+  }
+  conversa = caso.conversa;  // continua assinada: o servidor confere antes de usar
+  $("rotulo").textContent = "Continue a conversa";
+  $("nova").hidden = false;
+  history.replaceState(null, "", "/agente?caso=" + caso.id);
+}
+
+// O mesmo caso pode estar aberto em duas abas. Esta mostra sempre a conversa mais nova.
+function sincronizar() {
+  if (!atual || ocupado) return;
+  const caso = lerCasos().find((c) => c.id === atual.id);
+  if (caso && caso.guardado_em > atual.guardado_em) abrirCaso(caso);
+}
+window.addEventListener("storage", sincronizar);
+window.addEventListener("pageshow", sincronizar);
+document.addEventListener("visibilitychange", sincronizar);
 
 // ---------- 1. Exemplos gravados ----------
 function abrirExemplo(posicao, rolar = true) {
@@ -196,7 +234,7 @@ function abrirExemplo(posicao, rolar = true) {
   }
   ex.turnos.forEach((r, i) => {
     $("conversa").append(fala("cliente", ex.mensagens[i]));
-    responder(r);
+    responder(r, ex.mensagens[i]);
   });
   // No computador, a conversa já está ao lado dos exemplos. No celular, é preciso descer até ela.
   if (rolar && matchMedia("(max-width: 900px)").matches) $("resultado").scrollIntoView({ behavior: "smooth", block: "start" });
@@ -210,6 +248,18 @@ function abrirSozinho() {
   const gravado = exemplos.findIndex((ex) => ex.gravado_em);
   if (escolhido >= 0) abrirExemplo(escolhido);
   else if (gravado >= 0) abrirExemplo(gravado, false);
+  if (semCaso) $("recado").textContent = CASO_SUMIU;
+}
+
+// Veio do botão "Continuar como cliente" da Fila, ou recarregou a tela: reabre a conversa, pronta para escrever.
+const CASO_SUMIU = "Este caso não está mais neste navegador. Você pode começar uma conversa nova.";
+const pedidoDeCaso = new URLSearchParams(location.search).get("caso");
+if (pedidoDeCaso) {
+  const caso = lerCasos().find((c) => c.id === pedidoDeCaso);
+  try {
+    semCaso = !caso;
+    if (caso) { abrirCaso(caso); $("mensagem").focus(); }
+  } catch { semCaso = true; novaConversa(); }  // texto guardado estragado: a tela abre sem ele
 }
 
 buscar("/exemplos.json").then((lista) => {
@@ -232,7 +282,8 @@ buscar("/exemplos.json").then((lista) => {
 // ---------- 2. Mensagem ao vivo ----------
 function novaConversa() {
   vez += 1;
-  conversa = null;
+  conversa = atual = null;
+  if (location.search.includes("caso=")) history.replaceState(null, "", "/agente");
   $("nova").hidden = true;
   $("resultado").hidden = true;
   $("painel-passos").hidden = true;
@@ -253,8 +304,9 @@ async function enviar(evento) {
   if (!mensagem) { $("recado").textContent = "Escreva uma mensagem."; return; }
   if (!conversa) {
     novaConversa();
-    inicio = Date.now();
     limpar("Ao vivo", "vivo");
+    const agora = Date.now();
+    atual = { id: `vivo-${agora}-${Math.floor(Math.random() * 1000)}`, inicio: agora, guardado_em: agora };
   }
   const minhaVez = vez;
   ocupado = true;
@@ -291,7 +343,7 @@ async function enviar(evento) {
     return;
   }
   conversa = r.conversa;
-  responder(r);
+  responder(r, mensagem);
   mostrarAgora(r);
   falaCliente.scrollIntoView({ behavior: "smooth", block: "start" });
   $("mensagem").value = "";
@@ -304,7 +356,7 @@ $("nova").addEventListener("click", () => { novaConversa(); $("mensagem").focus(
 
 buscar("/api/estado").then((e) => {
   avisoDoDia = e.aviso;
-  $("recado").textContent = e.aviso;
+  $("recado").textContent = e.aviso || (semCaso ? CASO_SUMIU : "");
   mostrarRestantes(e.mensagens_restantes);
   $("pedidos").replaceChildren();
   for (const p of e.pedidos) {
