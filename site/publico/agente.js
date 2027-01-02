@@ -7,6 +7,7 @@ let avisoDoDia = ""; // cota acabada ou IA desligada
 let turnos = [];     // { cliente, r }: cada mensagem e a resposta do agente, com os passos
 let atual = null;     // o caso desta conversa: { id, inicio, guardado_em }
 let semCaso = false;  // o endereço pediu um caso que não está mais aqui
+let respostasNaTela = 0;  // quantas respostas do atendente já aparecem nesta conversa
 let vez = 0;          // evita que uma resposta atrasada apareça na conversa errada
 
 // Busca os dados no servidor. Desiste depois de 20 segundos e trata resposta de erro como falha.
@@ -19,7 +20,7 @@ function buscar(endereco) {
 
 function fala(quem, texto) {
   const caixa = criar("div", "fala " + quem);
-  caixa.append(criar("b", "", quem === "cliente" ? "Cliente" : "Agente"), criar("span", "", texto));
+  caixa.append(criar("b", "", NOMES[quem]), criar("span", "", texto));
   return caixa;
 }
 
@@ -113,7 +114,9 @@ function guardarConversa(r) {
     }
   }
   atual.guardado_em = Date.now();
-  guardarCaso({ ...atual, conversa: r.conversa, lugar: e.lugar, ordem: e.ordem, ficha,
+  // O atendente pode ter respondido em outra aba enquanto o agente trabalhava: a resposta dele não pode sumir.
+  const respostas = respostasDaEquipe(lerCasos().find((c) => c.id === atual.id) || {});
+  guardarCaso({ ...atual, conversa: r.conversa, lugar: e.lugar, ordem: e.ordem, ficha, respostas,
     // A memória assinada vai uma vez só. Dos passos, fica o que a tela precisa para mostrar de novo.
     turnos: turnos.map(({ cliente, r: cada }) => ({ cliente, r: { ...cada, conversa: undefined, mensagens: undefined,
       equipe: cada.equipe && { lugar: cada.equipe.lugar, agora: cada.equipe.agora, dos_passos: cada.equipe.dos_passos } } })) });
@@ -161,7 +164,8 @@ function mostrarAgora(r, novo = true) {
   const comPessoa = !["respondido", "andamento", "aguarda_cliente"].includes(e.lugar);
   if (guardado) {
     quadro.append(linkDaFila(comPessoa ? "Ver como isso chega à equipe" : "Ver este caso na Fila", comPessoa ? "botao-comum" : ""),
-      criar("p", "menor", "O caso fica só neste navegador, por até 24 horas, e ninguém da empresa recebe. Na Fila, um botão traz você de volta para esta conversa."));
+      criar("p", "menor", "O caso fica só neste navegador, por até 24 horas, e ninguém da empresa recebe. "
+        + (comPessoa ? "Na Fila, você pode responder como atendente e voltar para esta conversa." : "Na Fila, um botão traz você de volta para esta conversa.")));
   }
   $("conversa").append(quadro);
 }
@@ -171,11 +175,16 @@ function abrirCaso(caso) {
   novaConversa();
   limpar("Ao vivo", "vivo");
   atual = { id: caso.id, inicio: caso.inicio, guardado_em: caso.guardado_em };
-  for (const t of caso.turnos) {
+  caso.turnos.forEach((t, i) => {
     $("conversa").append(fala("cliente", t.cliente));
     responder(t.r, t.cliente);
     mostrarAgora(t.r, false);
-  }
+    const daEquipe = respostasDepoisDe(caso, i + 1).map(([quem, texto]) => fala(quem, texto));
+    const quadro = document.querySelector(".agora");  // os bastidores ficam depois da conversa
+    if (quadro) quadro.before(...daEquipe);
+    else $("conversa").append(...daEquipe);
+  });
+  respostasNaTela = respostasDaEquipe(caso).length;
   conversa = caso.conversa;  // continua assinada: o servidor confere antes de usar
   $("rotulo").textContent = "Continue a conversa";
   $("nova").hidden = false;
@@ -186,7 +195,7 @@ function abrirCaso(caso) {
 function sincronizar() {
   if (!atual || ocupado) return;
   const caso = lerCasos().find((c) => c.id === atual.id);
-  if (caso && caso.guardado_em > atual.guardado_em) abrirCaso(caso);
+  if (caso && (caso.guardado_em > atual.guardado_em || respostasDaEquipe(caso).length !== respostasNaTela)) abrirCaso(caso);
 }
 window.addEventListener("storage", sincronizar);
 window.addEventListener("pageshow", sincronizar);
@@ -253,6 +262,7 @@ buscar("/exemplos.json").then((lista) => {
 function novaConversa() {
   vez += 1;
   conversa = atual = null;
+  respostasNaTela = 0;
   if (location.search.includes("caso=")) history.replaceState(null, "", "/agente");
   $("nova").hidden = true;
   $("resultado").hidden = true;
@@ -315,6 +325,7 @@ async function enviar(evento) {
   conversa = r.conversa;
   responder(r, mensagem);
   mostrarAgora(r);
+  sincronizar();  // mostra a resposta do atendente que chegou enquanto o agente trabalhava
   falaCliente.scrollIntoView({ behavior: "smooth", block: "start" });
   $("mensagem").value = "";
   $("rotulo").textContent = "Continue a conversa";

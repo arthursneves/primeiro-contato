@@ -1,4 +1,5 @@
-// Fila da equipe. As decisões ficam só na memória desta página: nada é enviado ao servidor.
+// Fila da equipe. As decisões ficam só na memória desta página, e a resposta ao vivo fica junto do caso (casos.js).
+// Nada é enviado ao servidor.
 const $ = (id) => document.getElementById(id);
 let dados = null;
 const decisoes = {};  // por caso: { acao, motivo, envio, resposta }
@@ -30,7 +31,7 @@ let vivos = [];
 
 function lerVivos() {
   return lerCasos().map((c) => ({ ...c.ficha, id: c.id, ao_vivo: true, lugar: c.lugar, ordem: c.ordem,
-    inicio: c.inicio, guardado_em: c.guardado_em, turnos: c.turnos }));
+    inicio: c.inicio, guardado_em: c.guardado_em, turnos: c.turnos, respostas: respostasDaEquipe(c) }));
 }
 
 function apagarVivos(id) {
@@ -52,11 +53,16 @@ function acoesDoCaso(c) {
 }
 
 function conversaInteira(c) {
-  return c.turnos.flatMap((t) => [["cliente", "Cliente", t.cliente], ["agente", "Agente", t.r.resposta]]).map(([classe, nome, texto]) => {
-    const fala = criar("div", "fala " + classe);
-    fala.append(criar("b", "", nome), criar("span", "", texto));
+  return c.turnos.flatMap((t, i) => [["cliente", t.cliente], ["agente", t.r.resposta], ...respostasDepoisDe(c, i + 1)]).map(([quem, texto]) => {
+    const fala = criar("div", "fala " + quem);
+    fala.append(criar("b", "", NOMES[quem]), criar("span", "", texto));
     return fala;
   });
+}
+
+// Os selos de um caso ao vivo. "Equipe respondeu" não diz que a ação foi aprovada nem que o caso fechou.
+function selosAoVivo(c) {
+  return [SELO_AO_VIVO, ...(c.respostas.length ? [SELO_EQUIPE] : [])].map((texto) => criar("span", "selo", texto));
 }
 
 // O que o agente fez em cada mensagem, com os passos guardados no caso. O desenho é o da tela Agente (passos.js).
@@ -135,7 +141,7 @@ function cartaoDaParte(c) {
   const caixa = criar("div", "resolvido");
   caixa.id = "caso-" + c.id;
   const selos = criar("p", "selos");
-  selos.append(criar("span", classe, selo), criar("span", "selo", SELO_AO_VIVO));
+  selos.append(criar("span", classe, selo), ...selosAoVivo(c));
   const conversa = criar("details");
   conversa.append(criar("summary", "", "Ver a conversa inteira"), ...conversaInteira(c));
   const fez = criar("details");
@@ -161,7 +167,7 @@ function atualizarVivos() {
   vivos = novos;
   mostrarVivos();
   if ($("tela-caso").hidden || !aberto || JSON.stringify(igual(aberto)) === JSON.stringify(aberto)) return;
-  if (!$("tela-caso").querySelector("textarea")) { abrirPeloEndereco(); return; }
+  if (![...$("tela-caso").querySelectorAll("textarea")].some((campo) => campo.value.trim())) { abrirPeloEndereco(); return; }
   // A pessoa está escrevendo: o texto dela não pode sumir.
   if (!$("mudou")) {
     const aviso = criar("p", "recado", "Este caso mudou em outra aba. Volte para a fila para ver a versão nova.");
@@ -182,7 +188,7 @@ function cartao(c, marca) {
   link.append(criar("strong", "", marca), texto);
   const decisao = decisoes[c.id] || {};
   const selos = criar("em");
-  if (c.ao_vivo) selos.append(criar("i", "selo", SELO_AO_VIVO));
+  if (c.ao_vivo) selos.append(...selosAoVivo(c));
   c.alertas.forEach(([curto]) => selos.append(criar("i", "selo aviso", curto)));
   [decisao.acao, decisao.envio].filter(Boolean).forEach((d) => selos.append(criar("i", "selo gravado", d + " (simulação)")));
   if (selos.children.length) texto.append(selos);
@@ -269,7 +275,9 @@ function mostrarCasoSimples(c, voltar) {
   esquerda.append(parte("A conversa inteira", "", ...conversaInteira(c)));
   direita.append(parte("O que o agente fez", "", ...oQueOAgenteFez(c)));
   grade.append(esquerda, direita);
-  $("tela-caso").replaceChildren(criar("p", "visao", "O que o atendente vê"), voltar, criar("span", "selo ao-vivo", SELO_AO_VIVO), titulo,
+  const selos = criar("p", "selos");
+  selos.append(...selosAoVivo(c));
+  $("tela-caso").replaceChildren(criar("p", "visao", "O que o atendente vê"), voltar, selos, titulo,
     criar("p", "menor", c.porque), acoesDoCaso(c), grade);
 }
 
@@ -289,7 +297,7 @@ function mostrarCaso(c) {
   const mensagem = c.rascunho
     ? parte("Rascunho da IA, confira antes de enviar", "rascunho",
       criar("p", "menor", "O cliente não viu este texto. Nada é enviado sem uma pessoa aprovar."))
-    : parte("Sua resposta ao cliente", "", criar("p", "menor", c.sem_rascunho));
+    : parte("Sua resposta ao cliente", "", ...(c.ao_vivo ? comoResponder(c) : [criar("p", "menor", c.sem_rascunho)]));
   const areaAcao = criar("div");
   const areaMensagem = criar("div");
   acao.append(areaAcao);
@@ -315,14 +323,26 @@ function mostrarCaso(c) {
   direita.append(resumo, parte("O que o agente consultou", "", lista(c.consultou.length ? c.consultou : ["Nada além das regras."])), regra);
   grade.append(esquerda, direita);
 
+  // Ao vivo, os selos e a conversa mudam quando o atendente responde.
+  const selos = criar("p", "selos");
+  const conversa = criar("div");
+  const mostrarConversa = (caso) => {
+    selos.replaceChildren(...selosAoVivo(caso));
+    conversa.replaceChildren(...conversaInteira(caso));
+  };
+  if (c.ao_vivo) mostrarConversa(c);
+
   const quando = c.ao_vivo ? `Recebido em ${new Date(c.guardado_em).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}.` : `Gravado em ${c.gravado_em}.`;
-  $("tela-caso").replaceChildren(criar("p", "visao", "O que o atendente vê"), voltar, ...(c.ao_vivo ? [criar("span", "selo ao-vivo", SELO_AO_VIVO)] : []), titulo,
+  $("tela-caso").replaceChildren(criar("p", "visao", "O que o atendente vê"), voltar, ...(c.ao_vivo ? [selos] : []), titulo,
     criar("p", "menor", `${c.grupo_nome === c.titulo ? "" : c.grupo_nome + ". "}${c.porque} ${quando}`),
     ...(c.ao_vivo ? [acoesDoCaso(c)] : []), ...avisos, decidir,
-    criar("p", "menor", "Simulação: suas decisões ficam só nesta página e somem ao recarregar. Nada é enviado ao cliente."),
-    grade, c.ao_vivo ? parte("A conversa inteira", "", ...conversaInteira(c)) : linkDoAgente(c));
+    criar("p", "menor", c.ao_vivo
+      ? "Simulação: nenhuma ação é feita de verdade, e a decisão sobre ela some ao recarregar. Sua resposta fica na conversa enquanto o caso existir neste navegador."
+      : "Simulação: suas decisões ficam só nesta página e somem ao recarregar. Nada é enviado ao cliente."),
+    grade, c.ao_vivo ? parte("A conversa inteira", "", conversa) : linkDoAgente(c));
   mostrarAcao(c, areaAcao);
-  mostrarMensagem(c, areaMensagem);
+  if (c.ao_vivo) mostrarResposta(c, areaMensagem, mostrarConversa);
+  else mostrarMensagem(c, areaMensagem);
 }
 
 // ---------- 3. As decisões, todas simuladas ----------
@@ -405,6 +425,40 @@ function mostrarAcao(c, area) {
   area.append(botoes, criar("p", "menor", "Isto não envia a mensagem ao cliente."));
 }
 
+// Ao vivo: o que aparece acima da caixa de resposta.
+function comoResponder(c) {
+  return [
+    ...(/a IA não escreve resposta/.test(c.sem_rascunho) ? [criar("p", "menor", c.sem_rascunho)] : []),  // reação adversa e saúde
+    criar("p", "", "Escreva como atendente. O cliente vai ver sua resposta na conversa."),
+    criar("p", "menor", "É uma simulação, só neste navegador. Não escreva dados pessoais."),
+  ];
+}
+
+// Ao vivo: a resposta entra na conversa do caso. Não aprova a ação, não fecha o caso e não muda o lugar dele.
+function mostrarResposta(c, area, aoEnviar) {
+  const label = criar("label", "", "Mensagem ao cliente");
+  const campo = criar("textarea");
+  label.htmlFor = campo.id = "resposta-da-equipe";
+  campo.maxLength = MAXIMO_DA_RESPOSTA;
+  const recado = criar("div", "recado");
+  recado.setAttribute("role", "status");
+  const botoes = criar("div", "botoes");
+  botoes.append(botao("Enviar resposta", "principal", () => {
+    const erro = guardarResposta(c.id, campo.value);
+    if (erro) { recado.replaceChildren(erro); campo.focus(); return; }
+    campo.value = "";
+    vivos = lerVivos();
+    aoEnviar(vivos.find((v) => v.id === c.id));
+    const ver = criar("a", "", "Ver como cliente");
+    ver.href = "/agente?caso=" + c.id;
+    recado.replaceChildren("Resposta enviada. Ela já está na conversa do cliente. ", ver);
+  }), criar("span", "menor", `Até ${MAXIMO_DA_RESPOSTA} caracteres`));
+  area.append(label, campo, recado, botoes);
+  if (c.pode_aprovar) area.append(criar("p", "menor", "Responder não aprova a ação nem encerra o caso."));
+  else area.append(criar("p", "menor", "Responder não encerra o caso."));
+}
+
+// Nos exemplos gravados: a mensagem é só uma simulação desta página.
 function mostrarMensagem(c, area) {
   area.id = "area-mensagem";
   area.replaceChildren();

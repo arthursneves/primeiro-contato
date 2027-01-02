@@ -1477,3 +1477,26 @@ Travas do agente: 238 de 238. Site: 74 de 74, com 8 novos. Contador: 17 de 17. N
 
 - Nas respostas a quem volta, o agente ainda diz que o caso "continua aberto até você confirmar que deu certo". Esses casos já estão com uma pessoa, e o texto é do agente congelado.
 - Casos ao vivo guardados no navegador com o nome antigo, "O agente agiu sozinho", deixam de aparecer.
+
+## A resposta do atendente chega ao cliente, em 01/01/2027
+
+Mudança só nas telas, nos casos ao vivo. O agente, as travas e as gravações não mudaram, e o Groq não foi usado.
+
+### O que mudou
+
+- Nos casos ao vivo que esperam uma pessoa, o que se escreve em "Sua resposta ao cliente" entra na conversa com o nome "Atendente". Aparece em "Continuar como cliente" e em "A conversa inteira", na ordem, e continua lá ao recarregar.
+- O caso ganha o selo "Equipe respondeu". Responder não aprova a ação, não encerra o caso e não muda o lugar dele.
+- A resposta fica só no navegador, junto do caso, com até 1.000 caracteres. Não chama a IA, não vai ao servidor e não gasta mensagem.
+- Em reação adversa e saúde, a pessoa pode responder, e continua o aviso de que a IA não escreve resposta.
+- Os exemplos gravados continuam como estavam.
+
+### Testes
+
+- **Com IA falsa:** travas do agente, 238 de 238. Site, 82 de 82, com 8 novos. Contador, 17 de 17. Um resultado esperado mudou: o texto "Sem rascunho: ao vivo..." saiu, como pedido.
+- **No navegador, com IA falsa no computador:** uma avaria com resposta do atendente fechou depois do "deu certo". Uma reação adversa com resposta do atendente continuou aberta. Mensagem vazia ou longa demais não foi enviada, código HTML apareceu como texto, e casos antigos ou com respostas estragadas não deram erro. Esse caminho foi feito à mão: os testes em Python não rodam o JavaScript, só conferem o código das telas.
+
+### Limites
+
+- O agente não sabe o que o atendente escreveu. Se o cliente responder ao atendente, o agente segue as regras dele.
+- O texto do atendente não passa pela trava que esconde dados pessoais. Por isso a tela pede para não escrever esses dados.
+- Uma resposta enviada não pode ser desfeita, só apagada junto com o caso.

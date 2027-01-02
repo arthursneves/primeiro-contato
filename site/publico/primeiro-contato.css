@@ -184,6 +184,7 @@ textarea { width: 100%; min-height: 96px; font: inherit; color: inherit; padding
 .fala b { display: block; font-size: 14px; }
 .fala.cliente { margin-left: auto; background: var(--whatsapp); color: #ffffff; border-bottom-right-radius: 3px; }
 .fala.agente { border-bottom-left-radius: 3px; }
+.fala.atendente { background: #ffffff; border: 2px solid var(--marinho); border-bottom-left-radius: 3px; }
 
 /* Quadro que aparece abaixo da resposta ao vivo */
 .agora { border: 2px solid var(--marinho); border-radius: 12px; padding: 14px 16px; }
@@ -196,7 +197,6 @@ textarea { width: 100%; min-height: 96px; font: inherit; color: inherit; padding
 .fechou p { margin: 4px 0 0; }
 .botao-comum { display: inline-block; background: var(--marinho); color: #ffffff; font-weight: 600; text-decoration: none; padding: 10px 16px; border-radius: 8px; margin: 2px 0 10px; }
 .botao-comum:hover { background: #1f4596; }
-.selo.ao-vivo { display: table; margin-bottom: 6px; }
 
 /* Agente: exemplos, conversa e passos lado a lado */
 .atendimento { display: grid; grid-template-columns: 220px minmax(0, 1fr) 380px; grid-template-rows: auto 1fr; gap: 20px; padding-top: 24px; align-items: start;
@@ -260,6 +260,7 @@ p.qual-mensagem { margin: 0 0 8px; font-size: 16px; font-weight: 600; overflow-w
 /* Um caso aberto */
 #tela-caso { padding-top: 12px; }
 #tela-caso > p { max-width: none; }
+#tela-caso > .selos { margin: 0 0 6px; }
 .voltar { display: inline-block; padding: 8px 0; }
 #tela-caso h1 { font-size: clamp(25px, 3vw, 34px); margin: 2px 0 6px; outline: 0; }
 .aviso-caso { background: var(--destaque-claro); border: 2px solid var(--destaque); border-radius: 8px; padding: 8px 14px; font-weight: 600; margin: 0 0 8px; max-width: none; }

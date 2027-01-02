@@ -19,7 +19,7 @@ Analisei 4.000 conversas de atendimento para entender por que os clientes entram
 
 - **Painel:** mostra os motivos, os custos e o que dá para evitar.
 - **Agente de IA:** entende a mensagem, consulta pedidos fictícios e age em um de três níveis: sozinho, com aprovação ou só com uma pessoa. Quem garante o nível é o código, não a IA.
-- **Fila da equipe:** junta o que a pessoa precisa para decidir, com um rascunho de resposta escrito pela IA. Também mostra o que o agente já respondeu e o que está em andamento.
+- **Fila da equipe:** junta o que a pessoa precisa para decidir, com um rascunho de resposta escrito pela IA. Também mostra o que o agente já respondeu e o que está em andamento. Nos casos ao vivo, você pode responder como atendente, e a resposta aparece na conversa do cliente, só no seu navegador.
 
 A IA nunca escreve direto ao cliente. Reação adversa vai sempre para uma pessoa, e um caso só aparece como resolvido quando o cliente confirma que deu certo. O que foi só respondido encerraria depois de 7 dias sem volta: é uma proposta, e esse prazo não corre na demonstração. Reação adversa, dúvida de saúde e cobrança não reconhecida, só uma pessoa encerra.
 

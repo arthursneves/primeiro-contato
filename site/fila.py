@@ -212,8 +212,7 @@ def para_a_equipe(tela):
         caso = montar_caso({"id": "ao-vivo", "titulo": " e ".join(tela["categorias"]) or GRUPOS[lugar][0],
                             "gravado_em": None, "mensagens": pessoa["mensagens"], "turnos": [tela]}, lugar)
         if not SEM_RASCUNHO & set(tela["categorias"]):
-            caso["sem_rascunho"] = ("Sem rascunho: ao vivo, o site não pede um à IA, para não gastar a cota. "
-                                    "Você pode responder do mesmo jeito.")
+            caso["sem_rascunho"] = ""  # ao vivo a IA não escreve rascunho, e a tela explica como responder
     # Cada conversa é um caso. Sem uma pessoa envolvida, basta um resumo.
     resumo = {"titulo": " e ".join(tela["categorias"]) or "Conversa", "mensagens": tela["mensagens"], "alertas": []}
     resolvido = None

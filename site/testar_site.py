@@ -292,7 +292,7 @@ class AoVivo(Base):
         self.assertIn("vazou", e["caso"]["mensagens"][0])
         self.assertNotIn("000.111", json.dumps(e))  # a equipe recebe sem os dados pessoais
         self.assertIsNone(e["caso"]["rascunho"])    # ao vivo não há chamada a mais
-        self.assertIn("não gastar a cota", e["caso"]["sem_rascunho"])
+        self.assertEqual(e["caso"]["sem_rascunho"], "")  # a tela pede para escrever como atendente
         self.assertEqual(atendimento.limites.chamadas, r["chamadas_ao_modelo"])
 
     def arrependimento(self, mensagem, numero):
@@ -698,6 +698,75 @@ class Respondidos(Base):
         textos += [(AQUI.parent / n).read_text(encoding="utf-8") for n in ("README.md", "PLANO.md", "CLAUDE.md")]
         for texto in textos:
             self.assertNotRegex(texto.lower(), r"só (?:fecha|encerra\w*) (?:se|quando) o cliente|só fechar quando")
+
+
+class RespostaDoAtendente(Base):
+    """A resposta do atendente fica só no navegador. Aqui confiro o código das telas e as regras do servidor.
+
+    O caminho na tela (escrever, ver, recarregar) foi percorrido no navegador: o Python não roda o JavaScript.
+    """
+    equipe, avaria, ler = AoVivo.equipe, AoVivo.avaria, AoVivo.ler
+
+    def funcao(self, arquivo, nome):
+        return re.search(rf"\n(?:async )?function {nome}\(.*?\n}}\n", self.ler(arquivo), re.S)[0]
+
+    def test_nao_vai_para_o_servidor(self):
+        self.assertNotIn("fetch", self.ler("casos.js"))
+        self.assertEqual(re.findall(r'buscar\("([^"]+)"\)', self.ler("fila.js")), ["/api/fila"])
+        self.assertEqual(self.ler("fila.js").count("fetch("), 1)  # só dentro de buscar()
+        self.assertIn("body: JSON.stringify({ mensagem, conversa })", self.funcao("agente.js", "enviar"))  # sem as respostas
+
+    def test_guarda_com_limite_e_sem_mudar_o_caso(self):
+        codigo = self.funcao("casos.js", "guardarResposta")
+        self.assertIn("MAXIMO_DA_RESPOSTA = 1000;", self.ler("casos.js"))
+        self.assertIn("if (!texto) return", codigo)
+        self.assertIn("texto.length > MAXIMO_DA_RESPOSTA", codigo)
+        self.assertIn("guardarCaso({ ...caso, respostas: [", codigo)
+        for campo in ("lugar", "ordem", "guardado_em", "ficha", "conversa"):
+            self.assertNotIn(campo, codigo)
+        self.assertNotIn("decisoes", self.funcao("fila.js", "mostrarResposta"))  # responder não aprova
+        self.assertIn("campo.maxLength = MAXIMO_DA_RESPOSTA", self.funcao("fila.js", "mostrarResposta"))
+
+    def test_casos_antigos_continuam_valendo(self):
+        self.assertNotIn("respostas", self.funcao("casos.js", "casoValido"))
+        self.assertIn("Array.isArray(caso.respostas) ? caso.respostas : []", self.funcao("casos.js", "respostasDaEquipe"))
+
+    def test_entra_como_texto_nas_duas_conversas(self):
+        for tela in ("casos.js", "passos.js", "fila.js", "agente.js"):
+            self.assertNotRegex(self.ler(tela), r"innerHTML|outerHTML|insertAdjacentHTML|document\.write")
+        self.assertIn("respostasDepoisDe(c, i + 1)", self.funcao("fila.js", "conversaInteira"))
+        self.assertIn("respostasDepoisDe(caso, i + 1)", self.funcao("agente.js", "abrirCaso"))
+        self.assertIn('atendente: "Atendente"', self.ler("casos.js"))
+        self.assertIn(".fala.atendente {", self.ler("primeiro-contato.css"))
+
+    def test_mensagem_nova_do_cliente_nao_apaga_a_resposta(self):
+        codigo = self.funcao("agente.js", "guardarConversa")
+        self.assertIn("respostasDaEquipe(lerCasos()", codigo)
+        self.assertIn("ficha, respostas,", codigo)
+
+    def test_textos_da_tela(self):
+        codigo = self.ler("fila.js")
+        for texto in ("Escreva como atendente. O cliente vai ver sua resposta na conversa.",
+                      "É uma simulação, só neste navegador. Não escreva dados pessoais."):
+            self.assertIn(texto, codigo)
+        for mensagem in ("O perfume do PED-1003 me deu coceira", "Estou grávida, posso usar o PED-1001?"):
+            aviso = self.equipe(mensagem)[0]["caso"]["sem_rascunho"]
+            self.assertRegex(aviso, "a IA não escreve resposta")  # é por este trecho que a tela decide mostrar o aviso
+        self.assertIn("/a IA não escreve resposta/", codigo)
+
+    def test_exemplos_gravados_continuam_como_estavam(self):
+        codigo = self.funcao("fila.js", "mostrarCaso")
+        self.assertIn("if (c.ao_vivo) mostrarResposta(c, areaMensagem, mostrarConversa);\n  else mostrarMensagem(c, areaMensagem);", codigo)
+        self.assertIn("O cliente não recebeu nada.", self.funcao("fila.js", "mostrarMensagem"))
+
+    def test_depois_da_resposta_valem_as_regras_de_fechar(self):
+        _, r = self.avaria()
+        e, _ = self.equipe("Deu certo, obrigada!", conversa=r["conversa"])
+        self.assertEqual(e["lugar"], "resolvido")
+        for mensagem in ("O perfume do PED-1003 me deu coceira", "Estou grávida, posso usar o PED-1001?", "Não reconheço essa cobrança"):
+            antes, r = self.equipe(mensagem)
+            depois, _ = self.equipe("Deu certo, obrigada!", conversa=r["conversa"])
+            self.assertEqual((depois["lugar"], depois["resolvido"]), (antes["lugar"], None))
 
 
 class Conteudo(unittest.TestCase):
