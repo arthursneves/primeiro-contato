@@ -23,6 +23,21 @@ Analisei 4.000 conversas de atendimento para entender por que os clientes entram
 
 A IA nunca escreve direto ao cliente. Reação adversa vai sempre para uma pessoa, e um caso só aparece como resolvido quando o cliente confirma que deu certo. O que foi só respondido encerraria depois de 7 dias sem volta: é uma proposta, e esse prazo não corre na demonstração. Reação adversa, dúvida de saúde e cobrança não reconhecida, só uma pessoa encerra.
 
+## Demonstração e operação real
+
+Este site é uma demonstração. Juntei de propósito o lado do cliente e o lado da empresa, para que qualquer pessoa consiga testar o caminho inteiro: escrever como cliente, ver o que o agente fez e responder como atendente. Na operação real, seriam separados: o cliente veria só a conversa, no canal dele, e a equipe acessaria a Fila e o Painel com login.
+
+Hoje, o agente não está ligado a nenhum sistema da empresa. Os pedidos são fictícios, e as ações são simuladas. Para funcionar de verdade, ele precisaria ser integrado a:
+
+- Canais de atendimento (WhatsApp, e-mail e Reclame Aqui): receber e responder as mensagens.
+- Sistema de pedidos: consultar status, itens e datas, e registrar trocas, reenvios e cancelamentos aprovados.
+- Transportadoras: acompanhar a entrega e abrir chamados.
+- Financeiro: analisar cobranças e reembolsos.
+- Histórico do cliente: reconhecer quem volta pelo mesmo problema.
+- Registro de reação adversa: avisar a responsável técnica dentro do prazo.
+
+Também seriam necessários login, controle de acesso, proteção dos dados pessoais e um banco para guardar os casos. Hoje, as conversas ao vivo ficam só no navegador de quem testa.
+
 ## Números para ler com cuidado
 
 | Número | Ressalva |
@@ -81,7 +96,7 @@ No site publicado, há um limite por dia: 15 mensagens por visitante e 80 chamad
 - O site trata toda mensagem como WhatsApp. Ele não demonstra o Reclame Aqui, que é 47% do custo.
 - Os dados são sintéticos. O prazo de 7 dias vem deles: 94,7% das voltas (637 de 673) aconteceram até lá, contando da abertura do contato anterior. Ele precisa ser testado na operação real.
 - Não medi quantos casos o agente resolve nem quanto tempo ele economiza.
-- Os pedidos, os históricos e a data de "hoje" do agente são fictícios. Ele não está ligado a nenhum sistema da empresa.
+- Os históricos e a data de "hoje" do agente também são fictícios.
 - Os arquivos que recebi e as mensagens dos clientes não estão neste repositório.
 
 ## Próximos passos
@@ -89,3 +104,4 @@ No site publicado, há um limite por dia: 15 mensagens por visitante e 80 chamad
 1. Fazer uma prova nova, com mensagens que ninguém usou para corrigir o agente.
 2. Confirmar com a empresa as dúvidas da seção 5 do [PLANO.md](PLANO.md), como o registro de reação adversa e a data de recebimento.
 3. Testar as taxas de redução e o prazo de 7 dias com um grupo pequeno de clientes, antes de prometer economia.
+4. Integrar primeiro a consulta de pedidos, só para leitura, e testar com um grupo pequeno antes de liberar qualquer ação.

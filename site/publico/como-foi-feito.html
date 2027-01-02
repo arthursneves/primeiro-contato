@@ -37,6 +37,21 @@
     </div>
   </section>
 
+  <section class="quadro" id="demonstracao">
+    <h2>Demonstração e operação real</h2>
+    <p>Este site é uma demonstração. Juntei de propósito o lado do cliente e o lado da empresa, para que qualquer pessoa consiga testar o caminho inteiro: escrever como cliente, ver o que o agente fez e responder como atendente. Na operação real, seriam separados: o cliente veria só a conversa, no canal dele, e a equipe acessaria a Fila e o Painel com login.</p>
+    <p>Hoje, o agente não está ligado a nenhum sistema da empresa. Os pedidos são fictícios, e as ações são simuladas. Para funcionar de verdade, ele precisaria ser integrado a:</p>
+    <ul>
+      <li>Canais de atendimento (WhatsApp, e-mail e Reclame Aqui): receber e responder as mensagens.</li>
+      <li>Sistema de pedidos: consultar status, itens e datas, e registrar trocas, reenvios e cancelamentos aprovados.</li>
+      <li>Transportadoras: acompanhar a entrega e abrir chamados.</li>
+      <li>Financeiro: analisar cobranças e reembolsos.</li>
+      <li>Histórico do cliente: reconhecer quem volta pelo mesmo problema.</li>
+      <li>Registro de reação adversa: avisar a responsável técnica dentro do prazo.</li>
+    </ul>
+    <p>Também seriam necessários login, controle de acesso, proteção dos dados pessoais e um banco para guardar os casos. Hoje, as conversas ao vivo ficam só no navegador de quem testa.</p>
+  </section>
+
   <details class="bloco">
     <summary><h2>Método</h2></summary>
     <ol>
@@ -173,7 +188,7 @@
       <li>O site trata toda mensagem como WhatsApp. Ele não demonstra o Reclame Aqui, que é 47% do custo e em que toda resposta precisa de aprovação.</li>
       <li>Os dados são sintéticos. O prazo de 7 dias vem deles: 94,7% das voltas (637 de 673) aconteceram até lá, contando da abertura do contato anterior. Ele precisa ser testado na operação real.</li>
       <li>As taxas de economia são suposições. Só um teste na operação pode confirmar.</li>
-      <li>O agente não está ligado a nenhum sistema real. Pedidos e datas são fictícios, e ele não vê as fotos: só percebe que o cliente disse que enviou.</li>
+      <li>As datas e os históricos também são fictícios, e o agente não vê as fotos: só percebe que o cliente disse que enviou.</li>
       <li>Nesta demonstração, o agente pergunta ao cliente em que dia ele recebeu o produto. Em uma integração real, a data de entrega viria da transportadora.</li>
       <li>O agente só reconhece quem volta se a pessoa disser o número do pedido e se a IA acertar o motivo.</li>
       <li>O código só reconhece as formas mais comuns de dizer quando o produto chegou. Nas outras, o agente pergunta a data, mesmo que o cliente já tenha escrito.</li>
