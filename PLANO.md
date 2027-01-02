@@ -56,12 +56,12 @@ Um contato é "evitável" quando uma informação dada antes, ou uma solução n
 ### O que é dado
 
 - 673 das 4.000 conversas (16,8%) são voltas pelo mesmo motivo.
-- Em 432 dessas 673 (64%), a conversa anterior estava marcada como "resolvido".
+- Nos 5 motivos que têm voltas, o cliente voltou depois de 28,8% das conversas com status "resolvido" (432 de 1.500) e de 29,0% das com status "pendente" (183 de 632). O status "resolvido" não mostra se o problema acabou.
 - 147 das 407 conversas do Reclame Aqui (36%) vieram depois de outro contato sobre o mesmo pedido e motivo.
 
 ### O que é suposição
 
-As taxas de redução abaixo **não vêm dos dados**. São escolhas de partida, a validar com um teste.
+As taxas de redução abaixo **não vêm dos dados**. São escolhas de partida, a validar com um teste. As voltas vêm primeiro pelo custo. A hipótese a testar é separar "respondido" de "resolvido", encerrar depois de 7 dias sem volta e passar quem volta para uma pessoa com o histórico.
 
 | Grupo | Conversas (amostra) | Custo da operação, 90 dias | Taxa suposta | Economia, 90 dias |
 |---|---:|---:|---:|---:|
@@ -158,7 +158,7 @@ Em 7 das 40 conversas, o cliente disse que continuava com sintomas depois de par
 | Pagamento ou cobrança | Cobrança em dobro: envia ao financeiro para analisar, sem prometer estorno. Outros casos: prepara para a equipe. Nunca pede o número do cartão. | Pagamentos e cobranças do pedido* | O valor cobrado a mais volta em até 2 faturas no cartão, ou 5 dias úteis no Pix | Cobrança em dobro: sozinho, só o envio para análise. Outros: com aprovação. Cobrança não reconhecida: só pessoa |
 | Cupom, frete ou cashback | Coleta o cupom e o valor do carrinho e encaminha com um resumo. Não promete desconto. | Regras da campanha*, saldo de cashback* | Não há regra | Com aprovação |
 | Dúvida sobre produto | Responde só com a ficha aprovada do produto. Gravidez, alergia, remédio ou saúde vão para uma pessoa, e o cliente é orientado a esperar a resposta dela antes de usar, sem dizer se pode ou não pode (versão 4.2). | Ficha do produto* | Não há regra | Sozinho; saúde é só pessoa |
-| Elogio ou agradecimento | Agradece e encerra. | Nenhum | Não há regra | Sozinho |
+| Elogio ou agradecimento | Agradece. Fica como respondido. | Nenhum | Não há regra | Sozinho |
 | *Sem mensagem do cliente* | Não supõe o motivo. Não abre caso. | Nenhum | Não há regra | Sozinho |
 
 \* Dado que **não está** nos arquivos recebidos.
@@ -175,10 +175,24 @@ Em 1.762 das 3.541 conversas com motivo (50%), o motivo permite que o agente aja
 | Reclame Aqui | 1.530 | 43% |
 | E quem volta pelo mesmo motivo | 1.220 | 34% |
 | E quem tem um segundo assunto que exige uma pessoa | 1.137 | 32% |
+| E dúvida de saúde, que é só de uma pessoa | 1.095 | 31% |
 
-- Mesmo os 32% são um teto: não dá para contar as dúvidas que a ficha não responde.
+- Mesmo os 31% são um teto: não dá para contar as dúvidas que a ficha não responde.
 - A cobrança em dobro foi contada por palavras, com a mesma regra do agente, na primeira mensagem do cliente. As outras 109 conversas de pagamento ficaram fora. Parte delas (47) parece ser cobrança não reconhecida, que é só de uma pessoa.
 - **Agir sozinho não é resolver.** O caso só conta como resolvido quando o cliente confirma. Isso não foi medido.
+
+### Respondido, em andamento e resolvido
+
+| Situação | Quando | O que falta |
+|---|---|---|
+| Respondido | O agente respondeu: rastreio no prazo, dúvida que a ficha responde ou elogio | Nada agora. Na operação, encerra se o cliente não voltar em 7 dias |
+| Em andamento | O agente encaminhou sozinho um atraso ou uma cobrança em dobro, ou o prazo do pedido venceu | A transportadora ou o financeiro |
+| Resolvido | O cliente confirmou que deu certo | Nada. Reação adversa, saúde e cobrança não reconhecida, só uma pessoa encerra |
+
+- Se um dos assuntos estiver em andamento, a conversa inteira fica em andamento.
+- Se o cliente voltar pelo mesmo motivo, uma pessoa assume com prioridade e com o histórico.
+- **Por que 7 dias:** 637 das 673 voltas (94,7%) aconteceram até 7 dias depois da abertura do contato anterior. A mediana foi de 3,5 dias, e a mais demorada, de 11,1.
+- **É uma proposta.** Os dados são sintéticos, e o prazo precisa ser testado na operação real. Ele não corre na demonstração.
 
 ### Rascunho para o atendente
 
@@ -197,7 +211,7 @@ Nos casos que vão para a Fila da equipe, a IA escreve uma resposta completa, co
 - Reação adversa tem prioridade, mesmo como segundo assunto.
 - Com dois assuntos, a IA trata os dois e vale o nível mais cuidadoso.
 - Se o cliente já entrou em contato sobre o mesmo pedido e motivo, uma pessoa recebe o caso com o histórico.
-- No Reclame Aqui, a resposta é pública: uma pessoa aprova sempre.
+- No Reclame Aqui, a resposta é pública: uma pessoa aprova sempre. O site não demonstra isso: ele trata toda mensagem como WhatsApp.
 - A IA não repete CPF, telefone, cartão ou endereço e não informa dados cadastrais.
 
 ## 5. O que confirmar com a empresa

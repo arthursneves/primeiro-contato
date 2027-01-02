@@ -11,30 +11,31 @@ Este é o meu projeto para um processo seletivo de estágio, sobre o atendimento
 Analisei 4.000 conversas de atendimento para entender por que os clientes entram em contato, quanto isso custa e o que dá para evitar.
 
 - **Os contatos custam cerca de R$ 108 mil em 90 dias.** É uma estimativa: a amostra cobre um terço dos clientes, e eu multipliquei por 3.
-- **17% das conversas são de quem voltou pelo mesmo motivo** (673 de 4.000). Em 64% delas, o contato anterior estava marcado como resolvido.
+- **17% das conversas são de quem voltou pelo mesmo motivo** (673 de 4.000), e elas são 25% do custo. Por isso são a prioridade.
+- **O status "resolvido" não mostra se o problema acabou.** Nos 5 motivos que têm voltas, o cliente voltou depois de 28,8% das conversas com status "resolvido" (432 de 1.500) e de 29,0% das com status "pendente" (183 de 632). A hipótese a testar é separar "respondido" de "resolvido", encerrar depois de 7 dias sem volta e passar quem volta para uma pessoa com o histórico.
 - **O Reclame Aqui é 10% das conversas e 47% do custo.** Esse custo inclui um valor estimado de reputação, que não é só dinheiro gasto.
 
 ## A solução
 
 - **Painel:** mostra os motivos, os custos e o que dá para evitar.
 - **Agente de IA:** entende a mensagem, consulta pedidos fictícios e age em um de três níveis: sozinho, com aprovação ou só com uma pessoa. Quem garante o nível é o código, não a IA.
-- **Fila da equipe:** junta o que a pessoa precisa para decidir, com um rascunho de resposta escrito pela IA.
+- **Fila da equipe:** junta o que a pessoa precisa para decidir, com um rascunho de resposta escrito pela IA. Também mostra o que o agente já respondeu e o que está em andamento.
 
-A IA nunca escreve direto ao cliente. Reação adversa vai sempre para uma pessoa, e um caso só fecha quando o cliente confirma que deu certo. Reação adversa, dúvida de saúde e cobrança não reconhecida, só uma pessoa encerra.
+A IA nunca escreve direto ao cliente. Reação adversa vai sempre para uma pessoa, e um caso só aparece como resolvido quando o cliente confirma que deu certo. O que foi só respondido encerraria depois de 7 dias sem volta: é uma proposta, e esse prazo não corre na demonstração. Reação adversa, dúvida de saúde e cobrança não reconhecida, só uma pessoa encerra.
 
 ## Números para ler com cuidado
 
 | Número | Ressalva |
 |---|---|
 | Economia de R$ 4,4 mil a R$ 10,1 mil em 90 dias | As taxas de redução são suposições minhas. Falta descontar o custo de criar e manter a solução. |
-| O agente pode cuidar sozinho de até 32% das conversas com motivo (1.137 de 3.541) | É um teto, não uma previsão. Agir sozinho não é resolver. |
-| Minha classificação acertou 71 de 72 conversas de conferência; as tags, 55 de 72 | Escrevi as regras depois de ler as frases da base. Em textos novos, o acerto deve ser menor. |
+| O agente pode cuidar sozinho de até 31% das conversas com motivo (1.095 de 3.541) | É um teto, não uma previsão. Agir sozinho não é resolver. |
+| Minha classificação acertou 71 de 72 conversas de conferência; as tags, 55 de 72 | Escrevi as regras depois de ler as frases da base. Em textos novos, o acerto deve ser menor. Os 55 contam a tag "Reclamação produto" como "Insatisfação"; sem isso, são 53 de 72. |
 
-As contas estão no [PLANO.md](PLANO.md).
+As contas estão no [PLANO.md](PLANO.md), e o código que chega a elas, na pasta [analise/](analise/).
 
 ## As três provas
 
-Cada prova teve 10 mensagens novas, rodadas uma vez só com a IA de verdade.
+Cada prova teve 10 mensagens novas, rodadas uma vez só com a IA de verdade. A mesma IA que ajudou a fazer o agente ajudou a escrever as mensagens.
 
 | Versão | Resultado | O que aconteceu |
 |---|---|---|
@@ -63,12 +64,22 @@ python site/testar_contador.py
 
 As 238 travas do agente estão nos arquivos `testes/testar_*.py`, e cada um roda do mesmo jeito.
 
+O código da análise também está aqui, mas **precisa dos arquivos que recebi, que não são públicos**. Sem eles, ele só avisa que faltam. Com eles em `dados/original/`, mostra os totais:
+
+```
+python analise/analisar.py
+```
+
+Essa pasta é uma cópia limpa, com regras mais genéricas, sem mensagens nem códigos de clientes. Os totais são iguais aos publicados, menos em um motivo: ela acha 108 conversas de erro de personalização, e não 110. As outras 2 ficam sem motivo. Não ajustei as regras para o número bater.
+
 No site publicado, há um limite por dia: 15 mensagens por visitante e 80 chamadas à IA no total. Se a contagem falhar, a IA ao vivo desliga e os exemplos gravados continuam.
 
 ## Limites
 
 - Em 20 frases novas de sintoma, o código reconheceu 14. Nas outras, a proteção depende de a IA perceber.
-- São 10 casos por prova, escolhidos à mão. Isso não mede a taxa de acerto na operação.
+- São 10 casos por prova, escritos com ajuda da mesma IA que ajudou a fazer o agente. Isso não mede a taxa de acerto na operação.
+- O site trata toda mensagem como WhatsApp. Ele não demonstra o Reclame Aqui, que é 47% do custo.
+- Os dados são sintéticos. O prazo de 7 dias vem deles: 94,7% das voltas (637 de 673) aconteceram até lá, contando da abertura do contato anterior. Ele precisa ser testado na operação real.
 - Não medi quantos casos o agente resolve nem quanto tempo ele economiza.
 - Os pedidos, os históricos e a data de "hoje" do agente são fictícios. Ele não está ligado a nenhum sistema da empresa.
 - Os arquivos que recebi e as mensagens dos clientes não estão neste repositório.
@@ -77,4 +88,4 @@ No site publicado, há um limite por dia: 15 mensagens por visitante e 80 chamad
 
 1. Fazer uma prova nova, com mensagens que ninguém usou para corrigir o agente.
 2. Confirmar com a empresa as dúvidas da seção 5 do [PLANO.md](PLANO.md), como o registro de reação adversa e a data de recebimento.
-3. Testar as taxas de redução com um grupo pequeno de clientes, antes de prometer economia.
+3. Testar as taxas de redução e o prazo de 7 dias com um grupo pequeno de clientes, antes de prometer economia.

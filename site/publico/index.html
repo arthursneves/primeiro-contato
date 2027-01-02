@@ -20,7 +20,7 @@
 <div class="abertura-painel"><div class="largura">
   <div class="problema">
   <div><p class="visao">O que a liderança vê</p><h1>Comece por quem volta pelo mesmo problema</h1>
-  <p class="abertura">São poucas conversas, mas elas custam caro. Na maioria das vezes, o cliente volta depois de a conversa anterior ter sido marcada como resolvida.</p></div>
+  <p class="abertura">São poucas conversas, mas elas custam caro. O status "resolvido" não mostra se o problema acabou.</p></div>
 
   <div class="custo">
     <strong>R$&nbsp;27 mil</strong>
@@ -32,7 +32,7 @@
   <div class="numeros">
     <div><strong>17%</strong><span>das conversas são voltas pelo mesmo motivo (673 de 4.000)</span><b class="etiqueta dado">Dado</b></div>
     <div><strong>25%</strong><span>do custo da amostra vem dessas voltas</span><b class="etiqueta dado">Dado</b></div>
-    <div><strong>64%</strong><span>das voltas vieram depois de uma conversa marcada como "resolvido" (432 de 673)</span><b class="etiqueta dado">Dado</b></div>
+    <div><strong>29%</strong><span>voltam depois de "resolvido" (28,8%, 432 de 1.500) e de "pendente" (29,0%, 183 de 632), nos 5 motivos com voltas</span><b class="etiqueta dado">Dado</b></div>
   </div>
 
 </div></div>
@@ -44,7 +44,8 @@
     <ol class="prioridades">
       <li><h3>Voltas pelo mesmo motivo</h3>
         <p>Custam cerca de <strong>R$&nbsp;27,0 mil</strong> em 90 dias. <b class="etiqueta estimativa">Estimativa</b></p>
-        <p>Proposta: só encerrar quando o cliente confirmar, e passar quem volta para uma pessoa que já veja o histórico. <b class="etiqueta suposicao">Suposição</b></p>
+        <p>Hipótese a testar: separar "respondido" de "resolvido", encerrar depois de 7 dias sem volta e passar quem volta para uma pessoa com o histórico. <b class="etiqueta suposicao">Suposição</b></p>
+        <p class="menor">Por que 7 dias: 94,7% das voltas (637 de 673) aconteceram até lá, contando da abertura do contato anterior. Os dados são sintéticos, e o prazo precisa ser testado na operação real.</p>
         <p><a class="botao" href="/fila#cliente-que-volta">Ver o agente cuidando disso</a></p></li>
       <li><h3>Primeiro contato de rastreio e atraso</h3>
         <p>Custa cerca de <strong>R$&nbsp;25,0 mil</strong> em 90 dias. <b class="etiqueta estimativa">Estimativa</b></p>
@@ -90,8 +91,8 @@
   </section>
 
   <section id="teto" class="quadro lado-a-lado">
-    <div><h2>O agente pode cuidar sozinho de até 1 em cada 3 contatos</h2>
-    <p class="destaque"><strong>32%</strong> das conversas com motivo (1.137 de 3.541), depois de tirar as exceções da tabela. <b class="etiqueta dado">Dado</b></p>
+    <div><h2>O agente pode cuidar sozinho de até 31% dos contatos</h2>
+    <p class="destaque"><strong>31%</strong> das conversas com motivo (1.095 de 3.541), depois de tirar as exceções da tabela. <b class="etiqueta dado">Dado</b></p>
     <p>Olhando só o motivo, seriam 1.762 conversas (50%) em que o agente pode agir sem esperar aprovação. <b class="etiqueta dado">Dado</b> Na regra anterior, essa mesma conta dava 1.128 (32%).</p>
     <p>O critério é: <strong>se dá para desfazer e não envolve dinheiro, ele faz sozinho.</strong> São rastreio, atraso, dúvida de produto, elogio e o envio de cobrança em dobro para o financeiro analisar.</p></div>
     <div><div class="rolar"><table>
@@ -100,10 +101,11 @@
         <tr><td>Nada: só o motivo</td><td class="num">1.762</td><td class="num">50%</td></tr>
         <tr><td>Reclame Aqui</td><td class="num">1.530</td><td class="num">43%</td></tr>
         <tr><td>E quem volta pelo mesmo motivo</td><td class="num">1.220</td><td class="num">34%</td></tr>
-        <tr class="final"><td>E quem tem um segundo assunto que exige uma pessoa</td><td class="num">1.137</td><td class="num">32%</td></tr>
+        <tr><td>E quem tem um segundo assunto que exige uma pessoa</td><td class="num">1.137</td><td class="num">32%</td></tr>
+        <tr class="final"><td>E dúvida de saúde, que é só de uma pessoa</td><td class="num">1.095</td><td class="num">31%</td></tr>
       </tbody>
     </table></div>
-    <p class="menor">Mesmo os 32% ainda são um teto: não dá para contar as dúvidas que a ficha não responde. <strong>Agir sozinho também não é resolver:</strong> o caso só conta como resolvido quando o cliente confirma, e isso eu não medi.</p></div>
+    <p class="menor">Mesmo os 31% ainda são um teto: não dá para contar as dúvidas que a ficha não responde. <strong>Agir sozinho também não é resolver:</strong> o caso só conta como resolvido quando o cliente confirma, e isso eu não medi.</p></div>
   </section>
 
   <section class="quadro">
@@ -139,12 +141,12 @@
 
   <section class="quadro">
     <h2>Por que não usei as tags do atendimento</h2>
-    <p>Porque elas erram o motivo em quase 1 de cada 4 conversas. Li e classifiquei 100 conversas à mão. Nas que foram sorteadas ao acaso, comparei as duas formas com a minha leitura:</p>
+    <p>Porque elas erram o motivo em cerca de 1 de cada 4 conversas. Li e classifiquei 100 conversas à mão. Nas que foram sorteadas ao acaso, comparei as duas formas com a minha leitura:</p>
     <div class="comparar">
       <div><strong>76,4%</strong><span>de acerto da tag (55 de 72)</span><b class="etiqueta dado">Dado</b></div>
       <div><strong>98,6%</strong><span>de acerto da minha classificação por regras (71 de 72)</span><b class="etiqueta dado">Dado</b></div>
     </div>
-    <p class="menor">O segundo número é otimista. Veja por quê em <a href="/como-foi-feito#ressalvas">Como foi feito</a>.</p>
+    <p class="menor">Os 55 contam a tag "Reclamação produto" como "Insatisfação". Sem isso, são 53 de 72. O número das regras é otimista. Veja por quê em <a href="/como-foi-feito#ressalvas">Como foi feito</a>.</p>
   </section>
 </div>
 </main>

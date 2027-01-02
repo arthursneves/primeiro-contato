@@ -31,7 +31,7 @@
       <h2 id="titulo-vivos" tabindex="-1">Seus casos ao vivo</h2>
       <p class="menor">Cada conversa sua com o agente é um caso. Os 5 últimos ficam só neste navegador, por até 24 horas depois da última mensagem. A ordem é a mesma dos casos gravados.</p>
       <ol class="fila" id="lista-ao-vivo"></ol>
-      <p id="so-resolvidos" hidden>Nenhum em andamento. Os que você confirmou estão em "Casos resolvidos", mais abaixo.</p>
+      <p id="so-resolvidos" hidden>Nenhum deles espera uma resposta ou uma pessoa agora. Veja mais abaixo, nas outras partes desta tela.</p>
       <button type="button" id="apagar-todos">Apagar todos</button>
     </section>
 
@@ -42,15 +42,29 @@
     </section>
 
     <section>
-      <h2 id="titulo-sozinho">O agente agiu sozinho</h2>
-      <p class="menor">Quer dizer que ele respondeu ou abriu um pedido de análise sem esperar aprovação. <strong>Não quer dizer que o caso foi resolvido.</strong></p>
-      <div id="sozinho"></div>
+      <h2 id="titulo-andamento" tabindex="-1">Em andamento</h2>
+      <p class="menor">O agente já fez a parte dele, mas a ação ainda não terminou: falta a transportadora entregar ou responder, ou o financeiro analisar.</p>
+      <p id="sem-andamento">Nenhum agora. Um atraso ou uma cobrança em dobro que você enviar ao agente aparece aqui.</p>
+      <div id="andamento-ao-vivo"></div>
+      <div id="andamento"></div>
+    </section>
+
+    <section>
+      <h2 id="titulo-respondidos" tabindex="-1">Respondidos pelo agente</h2>
+      <p class="menor">O agente respondeu sem precisar de uma pessoa. <strong>Respondido não é resolvido.</strong></p>
+      <div class="prazo">
+        <p><strong>Na operação, encerra se o cliente não voltar em 7 dias. Se voltar pelo mesmo motivo, uma pessoa assume com prioridade.</strong></p>
+        <p class="menor">É uma proposta. Por que 7 dias: 94,7% das voltas pelo mesmo motivo (637 de 673) aconteceram até 7 dias depois da abertura do contato anterior. Os dados são sintéticos, e o prazo precisa ser testado na operação real. Nesta demonstração, ele não corre: nada encerra sozinho.</p>
+      </div>
+      <p class="menor" id="quantos-respondidos"></p>
+      <div id="respondidos-ao-vivo"></div>
+      <div id="respondidos"></div>
     </section>
 
     <section>
       <h2 id="titulo-resolvidos" tabindex="-1">Casos resolvidos</h2>
       <p class="menor">Um caso só entra aqui quando o cliente confirma que deu certo.</p>
-      <p id="sem-resolvidos">Nenhum dos seis exemplos gravados inclui a confirmação do cliente. Para ver um caso fechar, escreva ao agente e, depois da resposta dele, confirme: "Deu certo!". <a href="/agente">Ir para o Agente</a></p>
+      <p id="sem-resolvidos">Nenhum dos seis exemplos gravados inclui a confirmação do cliente. Para ver um caso resolvido, escreva ao agente e, depois da resposta dele, confirme: "Deu certo!". <a href="/agente">Ir para o Agente</a></p>
       <div id="resolvido-ao-vivo"></div>
       <ul id="resolvidos"></ul>
     </section>

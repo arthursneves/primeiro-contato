@@ -3,7 +3,7 @@
 Aqui nada chama a IA e nada é inventado: exemplo sem gravação fica fora da fila, como pendente.
 O lugar de cada caso depende do que o agente fez na gravação, não do título do exemplo.
 """
-from atendimento import POLITICA
+from atendimento import POLITICA, pedidos
 from agente.rascunho import SEM_RASCUNHO
 
 # Os grupos, na ordem da fila, e o motivo da ordem.
@@ -50,6 +50,17 @@ def o_que_aprovar(ultimo, historico):
     return " e ".join(dict.fromkeys(NO_BOTAO[a["acao"]] for a in esperando))
 
 
+# Nestes assuntos, a resposta não encerra nada: a transportadora ou o financeiro ainda precisa agir.
+ACAO_CONTINUA = {"Atraso na entrega", "Pagamento ou cobrança"}
+
+
+def prazo_vencido(ultimo):
+    """O cliente perguntou de um pedido que já devia ter chegado?"""
+    numeros = {a["pedido"] for a in ultimo["acoes"] if a["acao"] == POLITICA["Rastreio"]["acao"]}
+    achados = [(n, pedidos.buscar(n)) for n in numeros if n]
+    return any(p and pedidos.resumo(n, p)["prazo_venceu"] for n, p in achados)
+
+
 def onde_fica(ultimo):
     """Diz em que lugar o caso entra, olhando a última resposta gravada."""
     if "Reação adversa" in ultimo["categorias"]:
@@ -64,7 +75,10 @@ def onde_fica(ultimo):
         return "aguarda_cliente"
     if any(a["status"] == "aguardando aprovação" for a in ultimo["acoes"]):
         return "aprovacao"
-    return "sozinho" if ultimo["nivel"] == "sozinho" else "aguarda_cliente"
+    if ultimo["nivel"] != "sozinho":
+        return "aguarda_cliente"
+    # As categorias são as da conversa inteira: basta um assunto em andamento para o caso não contar como respondido.
+    return "andamento" if ACAO_CONTINUA & set(ultimo["categorias"]) or prazo_vencido(ultimo) else "respondido"
 
 
 def explicar_sem_rascunho(exemplo):
@@ -158,15 +172,26 @@ AGORA = {
     "volta": "Uma pessoa assume com prioridade e recebe o resumo do que já foi tentado.",
     "aprovacao": "O agente preparou a ação, e uma pessoa precisa aprovar antes de qualquer mudança.",
     "pessoa": "Uma pessoa assume o atendimento e responde ao cliente.",
-    "sozinho": "O agente agiu sozinho, e ninguém precisa agir agora. O caso só fecha se o cliente confirmar que deu certo.",
+    "respondido": "O agente respondeu, e ninguém precisa agir agora. Respondido não é resolvido: isso só o cliente confirma.",
 }
-AGORA_FINANCEIRO = ("O agente enviou a cobrança ao financeiro sozinho, e ninguém precisa aprovar. "
-                    "O financeiro ainda vai analisar, e o caso só fecha se o cliente confirmar que deu certo.")
+# O que falta terminar em cada assunto de "Em andamento".
+FALTA_TERMINAR = {
+    "Atraso na entrega": "O agente abriu o chamado sozinho, e a transportadora ainda vai responder.",
+    "Pagamento ou cobrança": "O agente enviou a cobrança sozinho, e o financeiro ainda vai analisar.",
+}
+FALTA_ENTREGAR = "O agente informou a situação, mas o prazo de entrega venceu e o pedido ainda não chegou."
+
+
+def o_que_falta_terminar(tela):
+    frases = [frase for categoria, frase in FALTA_TERMINAR.items() if categoria in tela["categorias"]]
+    return " ".join(frases or [FALTA_ENTREGAR])
+
 
 # Casos ao vivo que não precisam de uma pessoa agora. Vêm depois dos grupos da fila.
 SEM_PESSOA = {
     "aguarda_cliente": ("Esperando o cliente", "O agente espera a resposta do cliente para continuar."),
-    "sozinho": ("O agente agiu sozinho", AGORA["sozinho"]),
+    "andamento": ("Em andamento", "A ação começou, mas ainda não terminou."),
+    "respondido": ("Respondido pelo agente", AGORA["respondido"]),
 }
 ORDEM = [*GRUPOS, *SEM_PESSOA, "resolvido"]
 
@@ -177,8 +202,8 @@ def para_a_equipe(tela):
     if lugar == "aguarda_cliente" and any(a["status"] == "aguardando aprovação" for a in tela["acoes"]):
         lugar = "aprovacao"  # falta uma resposta do cliente, mas já existe uma ação para aprovar
     agora = AGORA.get(lugar, "")
-    if lugar == "sozinho" and any(a["acao"] == POLITICA["Pagamento ou cobrança"]["acao"] for a in tela["acoes"]):
-        agora = AGORA_FINANCEIRO
+    if lugar == "andamento":
+        agora = o_que_falta_terminar(tela)
     if lugar == "aprovacao" and tela["perguntas"]:
         agora += " O agente ainda espera uma resposta do cliente."
     caso = None
@@ -203,6 +228,13 @@ def para_a_equipe(tela):
     return {"lugar": lugar, "ordem": ORDEM.index(lugar), "agora": agora, "caso": caso, "resolvido": resolvido, "resumo": resumo, "dos_passos": dos_passos(tela["passos"], tela["para_a_pessoa"])}
 
 
+def atendido(exemplo):
+    """Um caso gravado que o agente atendeu sozinho: a pergunta do cliente e a resposta."""
+    ultimo = exemplo["turnos"][-1]
+    return {"id": exemplo["id"], "titulo": exemplo["titulo"], "pergunta": exemplo["mensagens"][-1],
+            "resposta": ultimo["resposta"], "acoes": [a["acao"] for a in ultimo["acoes"]]}
+
+
 def montar_fila(exemplos):
     gravados = [e for e in exemplos if e["gravado_em"]]
     lugares = [(onde_fica(e["turnos"][-1]), e) for e in gravados]
@@ -213,10 +245,10 @@ def montar_fila(exemplos):
         "ordem": [{"nome": nome, "porque": porque} for nome, porque in GRUPOS.values()],
         # Dentro do mesmo grupo, vale a ordem dos exemplos.
         "fila": [montar_caso(e, grupo) for grupo in GRUPOS for lugar, e in lugares if lugar == grupo],
-        # Agir sozinho não é resolver: só o cliente pode dizer que deu certo.
+        # Responder não é resolver: só o cliente pode dizer que deu certo.
         "resolvidos": [e["titulo"] for lugar, e in lugares if lugar == "resolvido"],
-        "sozinho": [{"id": e["id"], "titulo": e["titulo"], "resposta": e["turnos"][-1]["resposta"],
-                     "acoes": [a["acao"] for a in e["turnos"][-1]["acoes"]]}
-                    for lugar, e in lugares if lugar == "sozinho"],
+        "respondidos": [atendido(e) for lugar, e in lugares if lugar == "respondido"],
+        "andamento": [{**atendido(e), "porque": o_que_falta_terminar(e["turnos"][-1])}
+                      for lugar, e in lugares if lugar == "andamento"],
         "aguarda_cliente": [e["titulo"] for lugar, e in lugares if lugar == "aguarda_cliente"],
     }

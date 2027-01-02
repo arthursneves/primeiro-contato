@@ -39,7 +39,7 @@ function apagarVivos(id) {
   vivos = lerVivos();
   if (location.hash) location.hash = "";
   else mostrarVivos();
-  ($("secao-ao-vivo").hidden ? $("titulo-resolvidos") : $("titulo-vivos")).focus({ preventScroll: true });
+  ($("secao-ao-vivo").hidden ? $("titulo-respondidos") : $("titulo-vivos")).focus({ preventScroll: true });
 }
 
 // Os botões de cada caso ao vivo.
@@ -91,16 +91,24 @@ function desenhar(casos, comoDesenhar) {
   });
 }
 
+// Estes casos não esperam o cliente nem uma pessoa da equipe. Cada um aparece inteiro na sua parte da lista.
+const PARTES = {
+  andamento: { titulo: "titulo-andamento", ao_vivo: "andamento-ao-vivo", selo: SELO_ANDAMENTO, classe: "selo" },
+  respondido: { titulo: "titulo-respondidos", ao_vivo: "respondidos-ao-vivo", selo: SELO_RESPONDIDO, classe: "selo respondido" },
+  resolvido: { titulo: "titulo-resolvidos", ao_vivo: "resolvido-ao-vivo", selo: SELO_RESOLVIDO, classe: "selo fechado" },
+};
+
 function mostrarVivos() {
   // A mesma ordem dos casos gravados. Dentro do mesmo grupo, o mais antigo vem primeiro.
-  const abertos = vivos.filter((c) => c.lugar !== "resolvido").sort((a, b) => a.ordem - b.ordem || a.inicio - b.inicio);
-  const resolvidos = vivos.filter((c) => c.lugar === "resolvido").sort((a, b) => b.guardado_em - a.guardado_em);
+  const abertos = vivos.filter((c) => !PARTES[c.lugar]).sort((a, b) => a.ordem - b.ordem || a.inicio - b.inicio);
+  const daParte = (lugar) => vivos.filter((c) => c.lugar === lugar).sort((a, b) => b.guardado_em - a.guardado_em);
   $("secao-ao-vivo").hidden = !vivos.length;
   $("lista-ao-vivo").replaceChildren(...desenhar(abertos, (c, i) => cartao(c, `${i + 1}º`)));
   $("so-resolvidos").hidden = abertos.length > 0;
   $("apagar-todos").textContent = "Apagar todos";
-  $("resolvido-ao-vivo").replaceChildren(...desenhar(resolvidos, cartaoResolvido));
-  $("sem-resolvidos").hidden = dados.resolvidos.length + resolvidos.length > 0;
+  for (const [lugar, p] of Object.entries(PARTES)) $(p.ao_vivo).replaceChildren(...desenhar(daParte(lugar), cartaoDaParte));
+  $("sem-resolvidos").hidden = dados.resolvidos.length + daParte("resolvido").length > 0;
+  $("sem-andamento").hidden = dados.andamento.length + daParte("andamento").length > 0;
 }
 
 // Apagar todos pede um segundo clique, porque não dá para desfazer.
@@ -110,18 +118,34 @@ $("apagar-todos").addEventListener("click", () => {
   else $("apagar-todos").textContent = confirmar;
 });
 
-// O caso que o cliente confirmou: os selos, o assunto, a conversa e o que o agente fez.
-function cartaoResolvido(c) {
+// A pergunta do cliente e a resposta do agente, para ver rápido o que foi atendido.
+function perguntaEResposta(pergunta, resposta) {
+  return [criar("p", "menor", "O cliente escreveu:"), criar("p", "citacao", pergunta),
+    criar("p", "menor", "O agente respondeu:"), criar("div", "fala agente", resposta)];
+}
+
+// A última mensagem em que o agente fez algo. Assim, um "ok, obrigado" não esconde a resposta.
+function mensagemAtendida(c) {
+  return [...c.turnos].reverse().find((t) => t.r.passos.some((p) => p.tipo === "fez")) || c.turnos[0];
+}
+
+// Um caso ao vivo em andamento, respondido ou resolvido: os selos, o assunto, a conversa e o que o agente fez.
+function cartaoDaParte(c) {
+  const { selo, classe } = PARTES[c.lugar];
   const caixa = criar("div", "resolvido");
   caixa.id = "caso-" + c.id;
   const selos = criar("p", "selos");
-  selos.append(criar("span", "selo fechado", SELO_RESOLVIDO), criar("span", "selo", SELO_AO_VIVO));
+  selos.append(criar("span", classe, selo), criar("span", "selo", SELO_AO_VIVO));
   const conversa = criar("details");
   conversa.append(criar("summary", "", "Ver a conversa inteira"), ...conversaInteira(c));
   const fez = criar("details");
   fez.append(criar("summary", "", "Ver o que o agente fez"), ...oQueOAgenteFez(c));
+  const atendida = mensagemAtendida(c);
+  const resumo = c.lugar === "resolvido"
+    ? [criar("p", "menor", "O cliente escreveu:"), ...c.mensagens.map((m) => criar("p", "citacao", m))]
+    : perguntaEResposta(atendida.cliente, atendida.r.resposta);
   caixa.append(selos, criar("h3", "", c.titulo), ...c.alertas.map(([, texto]) => criar("p", "aviso-caso", texto)),
-    criar("p", "menor", "O cliente escreveu:"), ...c.mensagens.map((m) => criar("p", "citacao", m)), conversa, fez, acoesDoCaso(c));
+    ...(c.lugar === "andamento" ? [criar("p", "", c.porque)] : []), ...resumo, conversa, fez, acoesDoCaso(c));
   return caixa;
 }
 
@@ -188,17 +212,10 @@ function mostrarFila() {
     $("fila").replaceChildren(criar("li", "menor", d.gravados ? "Nenhum dos casos gravados precisou de uma pessoa." : "Nenhum caso ainda: gravações pendentes."));
   }
 
-  $("titulo-sozinho").textContent = d.gravados
-    ? `O agente agiu sozinho em ${d.sozinho.length} de ${d.gravados} ${d.gravados === 1 ? "caso gravado" : "casos gravados"}`
-    : "O agente agiu sozinho";
-  $("sozinho").replaceChildren(...d.sozinho.map((c) => {
-    const caixa = criar("details", "resolvido");
-    caixa.append(criar("summary", "", c.titulo), criar("div", "fala agente", c.resposta));
-    if (c.acoes.length) caixa.append(criar("p", "menor", "O que ele fez: " + c.acoes.join("; ") + ". Ação simulada."));
-    caixa.append(linkDoAgente(c));
-    return caixa;
-  }));
-  if (!d.gravados) $("sozinho").replaceChildren(criar("p", "", "Ainda sem resultado: gravações pendentes."));
+  $("quantos-respondidos").textContent = d.gravados
+    ? `Nos casos gravados: ${d.respondidos.length} de ${d.gravados}.` : "Ainda sem resultado: gravações pendentes.";
+  $("respondidos").replaceChildren(...d.respondidos.map((c) => cartaoGravado(c, "respondido")));
+  $("andamento").replaceChildren(...d.andamento.map((c) => cartaoGravado(c, "andamento")));
 
   $("resolvidos").replaceChildren(...d.resolvidos.map((t) => criar("li", "", t)));
 
@@ -206,6 +223,17 @@ function mostrarFila() {
   $("aguarda-cliente").replaceChildren(...d.aguarda_cliente.map((t) => criar("li", "", t)));
   $("secao-pendentes").hidden = !d.pendentes.length;
   $("pendentes").replaceChildren(...d.pendentes.map((t) => criar("li", "", t)));
+}
+
+// Um caso gravado que o agente atendeu sozinho.
+function cartaoGravado(c, lugar) {
+  const caixa = criar("div", "resolvido");
+  const selos = criar("p", "selos");
+  selos.append(criar("span", PARTES[lugar].classe, PARTES[lugar].selo), criar("span", "selo", "Gravado"));
+  caixa.append(selos, criar("h3", "", c.titulo), ...(c.porque ? [criar("p", "", c.porque)] : []), ...perguntaEResposta(c.pergunta, c.resposta));
+  if (c.acoes.length) caixa.append(criar("p", "menor", "O que ele fez: " + c.acoes.join("; ") + ". Ação simulada."));
+  caixa.append(linkDoAgente(c));
+  return caixa;
 }
 
 function linkDoAgente(c) {
@@ -406,8 +434,8 @@ function mostrarMensagem(c, area) {
 function abrirPeloEndereco() {
   const id = location.hash.slice(1);
   const vivo = vivos.find((c) => c.id === id);
-  const resolvido = vivo?.lugar === "resolvido";  // não há mais o que decidir: ele aparece na própria lista
-  let caso = resolvido ? null : vivo || dados.fila.find((c) => c.id === id);
+  const naLista = PARTES[vivo?.lugar];  // não há o que decidir: ele aparece na própria lista
+  let caso = naLista ? null : vivo || dados.fila.find((c) => c.id === id);
   if (caso) {
     try { mostrarCaso(caso); } catch (erro) {  // texto guardado incompleto: volta para a lista
       if (!caso.ao_vivo) throw erro;
@@ -421,11 +449,11 @@ function abrirPeloEndereco() {
   } else {
     $("recado").textContent = "";
     mostrarFila();
-    if (resolvido) {
+    if (naLista) {
       // Limpa o endereço: se o caso reabrir, clicar nele volta a funcionar.
       history.replaceState(null, "", location.pathname);
-      $("titulo-resolvidos").focus({ preventScroll: true });
-      ($("caso-" + id) || $("titulo-resolvidos")).scrollIntoView({ block: "start" });
+      $(naLista.titulo).focus({ preventScroll: true });
+      ($("caso-" + id) || $(naLista.titulo)).scrollIntoView({ block: "start" });
       return;
     }
     if (/^(ao-vivo|vivo-)/.test(id)) $("recado").textContent = "Este caso ao vivo não está mais neste navegador. Os casos gravados continuam abaixo.";

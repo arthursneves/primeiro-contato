@@ -25,6 +25,11 @@ function fala(quem, texto) {
 
 // ---------- Os passos do atendimento ----------
 // As linhas que a Fila também mostra vêm de passos.js.
+const SITUACAO = {
+  respondido: ["Respondido", "Não quer dizer que o caso foi resolvido: isso só o cliente confirma."],
+  andamento: ["Em andamento", "O agente agiu sozinho, mas a ação ainda não terminou."],
+};
+
 function mostrarPassos(r) {
   const p = r.para_a_pessoa;
   const recebe = p ? [linhaDoPasso("O que a pessoa recebe", [
@@ -42,11 +47,13 @@ function mostrarPassos(r) {
     ...(Object.keys(h.ja_informado).length
       ? [["O cliente já informou", Object.entries(h.ja_informado).map(([o, q]) => `${o}: ${q}`).join(". ")]] : []),
   ])] : [];
+  // Ao vivo, o lugar vem do servidor (fila.py). Os exemplos gravados que o agente atendeu sozinho são todos respondidos.
+  const atendeuSozinho = r.nivel === "sozinho" && !r.encaminhamento && !r.perguntas.length;
+  const lugar = r.equipe ? r.equipe.lugar : atendeuSozinho && !r.conversa ? "respondido" : "";
   const caso = r.caso ? [linhaDoPasso("Situação do caso", [r.caso === "resolvido"
     ? ["Resolvido", "O cliente confirmou."]
-    : ["Aberto", "Só fecha quando o cliente confirmar que deu certo."]])]
-    : r.acoes.some((a) => a.status === "feita") && !r.encaminhamento
-      ? [linhaDoPasso("Situação do caso", [["O agente agiu sozinho", "Isso não quer dizer que o caso foi resolvido: só o cliente pode confirmar."]])] : [];
+    : ["Aberto", "O cliente ainda não confirmou que deu certo."]])]
+    : SITUACAO[lugar] ? [linhaDoPasso("Situação do caso", [SITUACAO[lugar]])] : [];
 
   return listaDePassos([
     linhaEntendeu(r),
@@ -149,8 +156,9 @@ function mostrarAgora(r, novo = true) {
   if (!e.agora && !guardado) return;
   const quadro = criar("section", "agora");
   quadro.append(bastidores());
+  if (e.lugar === "respondido") quadro.append(criar("span", "selo respondido", SELO_RESPONDIDO));
   if (e.agora) quadro.append(criar("h3", "", "O que acontece agora"), criar("p", "", e.agora));
-  const comPessoa = !["sozinho", "aguarda_cliente"].includes(e.lugar);
+  const comPessoa = !["respondido", "andamento", "aguarda_cliente"].includes(e.lugar);
   if (guardado) {
     quadro.append(linkDaFila(comPessoa ? "Ver como isso chega à equipe" : "Ver este caso na Fila", comPessoa ? "botao-comum" : ""),
       criar("p", "menor", "O caso fica só neste navegador, por até 24 horas, e ninguém da empresa recebe. Na Fila, um botão traz você de volta para esta conversa."));

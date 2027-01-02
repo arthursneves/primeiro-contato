@@ -76,7 +76,7 @@ class Conversa(Base):
         codigo, r2 = self.enviar("ok obrigado", conversa=r1["conversa"], chamar=proibido)
         self.assertEqual((codigo, r2["chamadas_ao_modelo"]), (200, 0))
         self.assertEqual(r2["resposta"], "Por nada! Se precisar de mais alguma coisa, é só chamar.")
-        self.assertEqual(fila.para_a_equipe(r2)["lugar"], "sozinho")
+        self.assertEqual(fila.para_a_equipe(r2)["lugar"], "respondido")
         _, r1 = self.enviar("Não reconheço essa cobrança", chamar=proibido)
         _, r2 = self.enviar("ok obrigado", conversa=r1["conversa"], chamar=proibido)
         self.assertEqual(r2["resposta"], "Por nada! Seu caso continua com a nossa equipe.")
@@ -368,7 +368,7 @@ class AoVivo(Base):
         e, r = self.equipe("Cadê meu pedido?", usar("consultar_politica", categorias=["Rastreio"], entendimento="x"), {"content": "?"})
         self.assertEqual((qual(e), e["resumo"]["grupo"], e["resumo"]["titulo"]), (["resumo"], "aguarda_cliente", "Rastreio"))
         e = fila.para_a_equipe(self.enviar("Cadê o PED-1001? Meu CPF é 000.111.222-33")[1])
-        self.assertEqual((qual(e), e["resumo"]["grupo"]), (["resumo"], "sozinho"))
+        self.assertEqual((qual(e), e["resumo"]["grupo"]), (["resumo"], "respondido"))
         self.assertNotIn("000.111", json.dumps(e))
         self.assertEqual(qual(self.equipe("Não reconheço essa cobrança")[0]), ["caso"])
         _, r = self.enviar()
@@ -376,7 +376,7 @@ class AoVivo(Base):
         self.assertEqual((qual(e), e["lugar"], e["resolvido"]["alertas"]), (["resolvido"], "resolvido", []))
 
     def test_ordem_dos_casos_ao_vivo_e_a_dos_gravados(self):
-        self.assertEqual(fila.ORDEM, [*fila.GRUPOS, "aguarda_cliente", "sozinho", "resolvido"])
+        self.assertEqual(fila.ORDEM, [*fila.GRUPOS, "aguarda_cliente", "andamento", "respondido", "resolvido"])
         lugares = [self.equipe(m)[0]["ordem"] for m in ("O perfume do PED-1003 me deu coceira", "Não reconheço essa cobrança")]
         self.assertEqual(lugares, [0, 3])
         self.assertIn("a.ordem - b.ordem", self.ler("fila.js"))
@@ -429,7 +429,7 @@ class AoVivo(Base):
         def funcao(nome):
             return re.search(rf"\nfunction {nome}\(.*?\n}}\n", codigo, re.S)[0]
         self.assertIn('parte("O que o agente fez", "", ...oQueOAgenteFez(c))', funcao("mostrarCasoSimples"))
-        resolvido = funcao("cartaoResolvido")
+        resolvido = funcao("cartaoDaParte")
         self.assertIn('fez = criar("details")', resolvido)  # fechado: só abre com um clique
         self.assertNotIn(".open", resolvido)
         self.assertIn('"Ver o que o agente fez"), ...oQueOAgenteFez(c)', resolvido)
@@ -442,7 +442,7 @@ class AoVivo(Base):
         categoria = "Atraso na entrega"
         e, atraso = self.equipe("O PED-1002 está atrasado", usar("consultar_politica", categorias=[categoria], entendimento="x"),
                                 usar("registrar_acao", categoria=categoria, numero_pedido="PED-1002", motivo="x"), {"content": "ok"})
-        self.assertEqual(e["lugar"], "sozinho")
+        self.assertEqual(e["lugar"], "andamento")
         avaria = self.avaria()[1]
         for r, regra, status in ((atraso, "Regras: Atraso na entrega → sozinho", "feita"),
                                  (avaria, "Regras: Avaria ou vazamento → com aprovação", "aguardando aprovação")):
@@ -470,25 +470,26 @@ class AoVivo(Base):
         exemplos = json.loads((AQUI / "publico" / "exemplos.json").read_text(encoding="utf-8"))
         self.assertEqual((len(exemplos), fila.montar_fila(exemplos)["resolvidos"]), (6, []))  # a frase da tela é verdade
 
-    def test_agir_sozinho_explica_em_uma_frase(self):
+    def test_respondido_explica_em_uma_frase(self):
         e = fila.para_a_equipe(self.enviar()[1])
-        self.assertEqual((e["lugar"], e["caso"]), ("sozinho", None))
+        self.assertEqual((e["lugar"], e["caso"]), ("respondido", None))
         self.assertIn("ninguém precisa agir agora", e["agora"])
-        self.assertIn("só fecha se o cliente confirmar", e["agora"])
+        self.assertIn("Respondido não é resolvido", e["agora"])
 
     def test_cobranca_em_dobro_nao_diz_que_ninguem_precisa_agir(self):
         categoria = "Pagamento ou cobrança"
         e, _ = self.equipe("Fui cobrada em dobro no PED-1002", usar("consultar_politica", categorias=[categoria], entendimento="x"),
                            usar("registrar_acao", categoria=categoria, numero_pedido="PED-1002", motivo="x"), {"content": "ok"})
-        self.assertEqual(e["lugar"], "sozinho")
-        self.assertIn("O financeiro ainda vai analisar", e["agora"])
+        self.assertEqual(e["lugar"], "andamento")
+        self.assertIn("o financeiro ainda vai analisar", e["agora"])
 
     def test_pergunta_ao_cliente_nao_mostra_o_quadro(self):
         e, _ = self.equipe("Cadê meu pedido?", usar("consultar_politica", categorias=["Rastreio"], entendimento="x"), {"content": "?"})
         self.assertEqual((e["lugar"], e["agora"], e["caso"]), ("aguarda_cliente", "", None))
 
     def test_toda_situacao_da_fila_tem_explicacao(self):
-        self.assertEqual(set(fila.AGORA), set(fila.GRUPOS) | {"sozinho"})
+        self.assertEqual(set(fila.AGORA), set(fila.GRUPOS) | {"respondido"})
+        self.assertEqual(set(fila.FALTA_TERMINAR), fila.ACAO_CONTINUA)
 
 
 def gravados(**falas):
@@ -524,12 +525,12 @@ def seis_gravados():
 class Fila(unittest.TestCase):
     def test_sem_gravacao_nao_mostra_resultado(self):
         f = fila.montar_fila(gravados())
-        self.assertEqual((f["gravados"], f["fila"], f["sozinho"], len(f["pendentes"])), (0, [], [], 6))
+        self.assertEqual((f["gravados"], f["fila"], f["respondidos"], len(f["pendentes"])), (0, [], [], 6))
 
     def test_ordem_e_resolvidos(self):
         f = fila.montar_fila(seis_gravados())
         self.assertEqual([c["grupo"] for c in f["fila"]], ["reacao", "volta", "aprovacao", "aprovacao", "pessoa"])
-        self.assertEqual([c["id"] for c in f["sozinho"]], ["rastreio"])
+        self.assertEqual([c["id"] for c in f["respondidos"]], ["rastreio"])
 
     def test_reacao_adversa_nunca_pode_ser_aprovada(self):
         caso = fila.montar_fila(gravados(reacao_adversa=proibido))["fila"][0]
@@ -571,7 +572,7 @@ class Fila(unittest.TestCase):
     def test_nomes_sem_repeticao(self):
         f = fila.montar_fila(seis_gravados())
         self.assertNotIn("pedido (pedido", json.dumps(f, ensure_ascii=False))
-        self.assertTrue(all("assunto" not in c for c in f["sozinho"]))  # antes saía "Rastreio (Rastreio)"
+        self.assertTrue(all("assunto" not in c for c in f["respondidos"]))  # antes saía "Rastreio (Rastreio)"
         for caso in f["fila"]:
             self.assertEqual(len(caso["consultou"]), len(set(caso["consultou"])))
 
@@ -581,14 +582,14 @@ class Fila(unittest.TestCase):
         self.assertNotIn("decisao.envio", acao)     # decidir a ação nunca envia a mensagem
         self.assertNotIn("decisao.acao", mensagem)  # enviar a mensagem nunca aprova a ação
 
-    def test_agir_sozinho_nao_e_resolver(self):
+    def test_responder_nao_e_resolver(self):
         f = fila.montar_fila(seis_gravados())
-        self.assertEqual((len(f["sozinho"]), f["resolvidos"]), (1, []))
+        self.assertEqual((len(f["respondidos"]), f["resolvidos"]), (1, []))
         exemplo = next(e for e in gravados() if e["id"] == "cliente-que-volta")
         exemplo["mensagens"] = exemplo["mensagens"] + ["Agora foi resolvido, obrigada!"]
         gravar_exemplos.gravar(exemplo, ia_falsa(usar("consultar_politica", categorias=["Avaria ou vazamento"], entendimento="x")))
         f = fila.montar_fila([exemplo])
-        self.assertEqual((f["fila"], f["sozinho"], len(f["resolvidos"])), ([], [], 1))
+        self.assertEqual((f["fila"], f["respondidos"], len(f["resolvidos"])), ([], [], 1))
 
     def test_rascunho_so_na_fila_e_so_quando_pode(self):
         frase = "RASCUNHO: vamos reenviar em 25/12."
@@ -600,7 +601,7 @@ class Fila(unittest.TestCase):
         self.assertIn("não escreve", reacao["sem_rascunho"])
         self.assertEqual((caso["rascunho"]["texto"], caso["sem_rascunho"]), (frase, ""))
         self.assertIn("25/12", str([p for p, motivo in caso["rascunho"]["partes"] if motivo]))
-        self.assertNotIn("RASCUNHO", caso["resposta"] + json.dumps(f["sozinho"]))
+        self.assertNotIn("RASCUNHO", caso["resposta"] + json.dumps(f["respondidos"]))
         self.assertNotIn("RASCUNHO", json.dumps([e["turnos"] for e in exemplos]))  # nem na conversa com o cliente
 
     def test_fila_funciona_sem_rascunho(self):
@@ -623,8 +624,80 @@ class Fila(unittest.TestCase):
             usar("consultar_politica", categorias=["Avaria ou vazamento"], entendimento="x"),
             usar("consultar_pedido", numero_pedido="PED-1003", motivo="x"), {"content": "?"}))
         f = fila.montar_fila([exemplo])
-        self.assertEqual((f["fila"], f["sozinho"]), ([], []))
+        self.assertEqual((f["fila"], f["respondidos"]), ([], []))
         self.assertEqual(f["aguarda_cliente"], ["Avaria, em duas mensagens"])
+
+
+class Respondidos(Base):
+    """Respondido, em andamento e resolvido são três coisas diferentes."""
+    equipe, avaria, ler = AoVivo.equipe, AoVivo.avaria, AoVivo.ler
+
+    def atender(self, mensagem, *categorias, pedido=None, conversa=None, campo=None):
+        acoes = [usar("registrar_acao", categoria=c, numero_pedido=pedido, motivo="x", **({"campo_da_ficha": campo} if campo else {}))
+                 for c in categorias]
+        return self.equipe(mensagem, usar("consultar_politica", categorias=list(categorias), entendimento="x"),
+                           *acoes, {"content": "ok"}, conversa=conversa)
+
+    def test_rastreio_no_prazo_e_elogio(self):
+        e, _ = self.atender("Cadê o PED-1001?", "Rastreio", pedido="PED-1001")
+        self.assertEqual((e["lugar"], e["resolvido"]), ("respondido", None))
+        e, _ = self.atender("Amei a compra, vocês são demais", "Elogio ou agradecimento")
+        self.assertEqual((e["lugar"], e["resolvido"]), ("respondido", None))
+
+    def test_prazo_vencido_nao_e_respondido(self):
+        e, _ = self.atender("Cadê o PED-1002?", "Rastreio", pedido="PED-1002")
+        self.assertEqual(e["lugar"], "andamento")
+        self.assertIn("prazo de entrega venceu", e["agora"])
+
+    def test_gravados_rastreio_e_duvida_com_pergunta_e_resposta(self):
+        exemplos = json.loads(self.ler("exemplos.json"))
+        f = fila.montar_fila(exemplos)
+        self.assertEqual(([c["id"] for c in f["respondidos"]], f["andamento"]), (["rastreio", "duvida"], []))
+        for c in f["respondidos"]:
+            exemplo = next(e for e in exemplos if e["id"] == c["id"])
+            self.assertEqual((c["pergunta"], c["resposta"]), (exemplo["mensagens"][-1], exemplo["turnos"][-1]["resposta"]))
+        self.assertIn("avaria", [c["id"] for c in f["fila"] if c["grupo"] == "aprovacao"])
+
+    def test_atraso_e_cobranca_em_dobro_ficam_em_andamento(self):
+        for mensagem, categoria, quem in (("O PED-1002 está atrasado", "Atraso na entrega", "transportadora"),
+                                          ("Fui cobrada em dobro no PED-1002", "Pagamento ou cobrança", "financeiro")):
+            e, r = self.atender(mensagem, categoria, pedido="PED-1002")
+            self.assertEqual((e["lugar"], e["resolvido"]), ("andamento", None))
+            self.assertIn(quem, e["agora"])
+            e, r = self.equipe("ok, obrigada", conversa=r["conversa"])  # agradecer não termina a ação
+            self.assertEqual(e["lugar"], "andamento")
+            e, _ = self.equipe("Deu certo!", conversa=r["conversa"])
+            self.assertEqual(e["lugar"], "resolvido")
+
+    def test_um_assunto_em_andamento_vale_para_a_conversa(self):
+        _, r = self.atender("Fui cobrada em dobro no PED-1001", "Pagamento ou cobrança", pedido="PED-1001")
+        e, r = self.atender("E cadê o PED-1001?", "Rastreio", pedido="PED-1001", conversa=r["conversa"])
+        self.assertIn("Rastreio", r["categorias"])
+        self.assertEqual(e["lugar"], "andamento")
+        _, r = self.atender("Cadê o PED-1001?", "Rastreio", pedido="PED-1001")  # a ordem não importa
+        e, _ = self.atender("E fui cobrada em dobro no PED-1001", "Pagamento ou cobrança", pedido="PED-1001", conversa=r["conversa"])
+        self.assertEqual(e["lugar"], "andamento")
+
+    def test_o_que_e_de_uma_pessoa_nunca_entra(self):
+        for mensagem in ("O perfume do PED-1003 me deu coceira", "Estou grávida, posso usar o PED-1001?", "Não reconheço essa cobrança"):
+            self.assertIn(self.equipe(mensagem)[0]["lugar"], fila.GRUPOS)
+        self.assertEqual(self.avaria()[0]["lugar"], "aprovacao")
+
+    def test_tela_explica_o_prazo(self):
+        html = self.ler("fila.html")
+        for texto in ("Respondidos pelo agente", "Na operação, encerra se o cliente não voltar em 7 dias. Se voltar pelo mesmo motivo, uma pessoa assume com prioridade.",
+                      "É uma proposta.", "94,7% das voltas pelo mesmo motivo (637 de 673)", "dados são sintéticos", "ele não corre"):
+            self.assertIn(texto, html)
+        self.assertNotIn("agiu sozinho", html)
+        self.assertIn('SELO_RESPONDIDO = "✓ Respondido"', self.ler("casos.js"))
+        for lugar in ("andamento", "respondido", "resolvido"):
+            self.assertIn(f"  {lugar}: {{ titulo:", self.ler("fila.js"))
+
+    def test_textos_nao_dizem_que_so_fecha_com_a_confirmacao(self):
+        textos = [self.ler(n) for n in ("index.html", "fila.html", "agente.html", "como-foi-feito.html", "fila.js", "agente.js")]
+        textos += [(AQUI.parent / n).read_text(encoding="utf-8") for n in ("README.md", "PLANO.md", "CLAUDE.md")]
+        for texto in textos:
+            self.assertNotRegex(texto.lower(), r"só (?:fecha|encerra\w*) (?:se|quando) o cliente|só fechar quando")
 
 
 class Conteudo(unittest.TestCase):

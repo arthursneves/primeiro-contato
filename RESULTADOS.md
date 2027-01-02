@@ -1433,3 +1433,47 @@ Estes códigos (início do SHA-256) substituem os da versão 4.4.
 | `testes/prova_v3.md` | `B2C57F723CC6CE2A` |
 | `testes/prova_v4.md` | `957E93D0A97FD3EB` |
 | `testes/prova_v4_resultado.txt` | `BD44BA5FCD5DAC06` |
+
+## Correções nos textos e código da análise, em 01/01/2027
+
+O agente, as travas e as gravações não mudaram. O Groq não foi usado. O que está escrito acima fica como estava.
+
+- **Status "resolvido":** nos 5 motivos que têm voltas, o cliente voltou depois de 28,8% das conversas com status "resolvido" (432 de 1.500) e de 29,0% das com status "pendente" (183 de 632). O status "resolvido" não mostra se o problema acabou. O site, o README e o `PLANO.md` destacavam só que 64% das voltas vinham depois de um "resolvido", o que sugeria uma causa que os dados não mostram.
+- **Teto do agente:** de 1.137 (32%) para 1.095 de 3.541 (31%). Faltava tirar 42 conversas com dúvida de saúde, que o código já passa para uma pessoa.
+- **Tags:** os 55 de 72 contam "Reclamação produto" como "Insatisfação". Sem isso, são 53 de 72.
+- **Autoria das provas:** a mesma IA que ajudou a fazer o agente ajudou a escrever as mensagens. Isso já estava registrado aqui para a primeira e a terceira prova, mas não para a segunda.
+- **Reclame Aqui:** o site trata toda mensagem como WhatsApp e não demonstra esse canal.
+
+### Código da análise
+
+A pasta `analise/` tem uma cópia limpa, com regras mais genéricas. Na primeira rodada, 161 conversas ficaram sem motivo. Em 159, a causa era um defeito na limpeza do texto: ao tirar um dado pessoal ou uma ordem para a IA, ela apagava também a reclamação. Corrigi só esse defeito.
+
+Na segunda rodada, todos os totais ficaram iguais aos publicados, menos um: 108 conversas de erro de personalização, e não 110. As outras 2 ficaram sem motivo. As regras não foram ajustadas para o número bater.
+
+## Respondido, em andamento e resolvido, em 01/01/2027
+
+Mudança só no site e nos textos. O agente, as travas e as gravações não mudaram, e o Groq não foi usado.
+
+### O que mudou
+
+- **Respondidos pelo agente:** rastreio no prazo, dúvida que a ficha responde e elogio, com a pergunta e a resposta na tela. Antes ficavam em "O agente agiu sozinho", junto com o que ainda não tinha terminado.
+- **Em andamento:** atraso e cobrança em dobro. Basta um desses assuntos para a conversa inteira ficar aqui. Rastreio de pedido com o prazo vencido também fica aqui, porque a entrega ainda não aconteceu.
+- **Casos resolvidos:** continua só com a confirmação do cliente. Avaria, reação adversa, saúde e cobrança não reconhecida não mudaram.
+- **Hipótese a testar:** era só encerrar quando o cliente confirmasse. Agora é separar "respondido" de "resolvido", encerrar depois de 7 dias sem volta e passar quem volta para uma pessoa com o histórico.
+
+### De onde vêm os 7 dias
+
+Das 673 voltas pelo mesmo motivo, 637 (94,7%) aconteceram até 7 dias depois da abertura do contato anterior. A mediana foi de 3,5 dias, e a volta mais demorada levou 11,1.
+
+- É uma proposta. Os dados são sintéticos, e o prazo precisa ser testado na operação real.
+- Não há data de encerramento nos arquivos. Por isso, a conta começa na abertura.
+- O prazo não corre na demonstração: nada encerra sozinho.
+
+### Testes com IA falsa
+
+Travas do agente: 238 de 238. Site: 74 de 74, com 8 novos. Contador: 17 de 17. Nos testes do site, só mudaram os nomes dos lugares e dos textos que esta mudança trocou.
+
+### Limites
+
+- Nas respostas a quem volta, o agente ainda diz que o caso "continua aberto até você confirmar que deu certo". Esses casos já estão com uma pessoa, e o texto é do agente congelado.
+- Casos ao vivo guardados no navegador com o nome antigo, "O agente agiu sozinho", deixam de aparecer.

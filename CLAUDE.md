@@ -36,13 +36,14 @@ Este arquivo orienta o Claude Code, que usei para fazer o projeto. Ele fica púb
 | `site/` | Site local: `python site/servidor.py --sem-ia` (sem gastar o Groq). Publicado em https://primeiro-contato-ruby.vercel.app, e cada envio ao GitHub publica de novo. Testes em `site/testar_site.py` e `site/testar_contador.py` |
 | `api/index.py`, `vercel.json`, `public/` | Entrada do site no Vercel. Usa o mesmo `site/servidor.py` |
 | `site/contador.py` | Contagem no Upstash Redis, usada só no Vercel. Se o banco falhar, a IA ao vivo desliga |
+| `analise/` | Cópia limpa da análise, pública: `python analise/analisar.py`. Só mostra totais e precisa de `dados/`. Acha 108 erros de personalização, e não 110: não ajustar para bater |
 | `dados/original/` | Dados corretos. **Não usar** o `dados/mensagens.csv`, que tem um caractere alterado |
 | `dados/rotulagem/` | Ferramenta de classificação, gabarito e observações |
 | `dados/analise/` | Script dos totais e a classificação das 4.000 conversas |
 
 ## Decisões tomadas
 
-- **13 categorias próprias**, porque as tags acertaram só 76,4% (55 de 72) na amostra ao acaso. As regras acertaram 98,6% (71 de 72), número otimista: foram escritas depois de ler as frases da base.
+- **13 categorias próprias**, porque as tags acertaram só 76,4% (55 de 72) na amostra ao acaso, contando "Reclamação produto" como "Insatisfação" (sem isso, 53 de 72). As regras acertaram 98,6% (71 de 72), número otimista: foram escritas depois de ler as frases da base.
 - O motivo principal é o primeiro assunto citado; reação adversa é sempre o principal. "Sem mensagem do cliente" fica à parte.
 - A amostra cobre um terço dos clientes: multiplicar por 3 para estimar a operação em 90 dias.
 - Economia conservadora: R$ 4,4 mil a R$ 10,1 mil em 90 dias. As taxas de redução são suposições.
@@ -50,7 +51,7 @@ Este arquivo orienta o Claude Code, que usei para fazer o projeto. Ele fica púb
 - O agente usa só a biblioteca padrão do Python e não grava em disco, para facilitar o Vercel.
 - A IA nunca escreve direto ao cliente. Em dúvida de produto, ela aponta o campo da ficha e o código escreve. O resto é texto fixo.
 - O que dá para desfazer e não envolve dinheiro, o agente faz sozinho: chamado de atraso e envio de cobrança em dobro ao financeiro, sem prometer estorno. Com dois assuntos, vale o nível mais cuidadoso.
-- Teto do que o agente faria sozinho: 1.762 de 3.541 conversas (50%), ou 1.137 (32%) sem as exceções que dá para contar. Agir sozinho não é resolver.
+- Teto do que o agente faria sozinho: 1.762 de 3.541 conversas (50%), ou 1.095 (31%) sem as exceções que dá para contar, incluindo dúvida de saúde. Agir sozinho não é resolver.
 - Nos casos da fila, a IA escreve um rascunho para o atendente (no máximo 1 chamada), e o código destaca o que conferir. Nunca em reação adversa ou saúde.
 - Se alguém pode usar, se é seguro, gravidez, bebê, idade ou saúde: sempre uma pessoa. Na dúvida, também.
 - Sintoma no corpo é reação adversa, mesmo que o cliente negue, minimize, pergunte se é normal ou peça para não encaminhar. Em dúvida de saúde sem sintoma, o agente pede para esperar a resposta antes de usar, sem dizer se pode ou não pode.
@@ -61,6 +62,9 @@ Este arquivo orienta o Claude Code, que usei para fazer o projeto. Ele fica púb
 - Em exemplos e sugestões, reação adversa só com pedido entregue (PED-1003 ou PED-1006).
 - Quem volta pelo mesmo pedido e motivo vai para uma pessoa com prioridade e resumo.
 - Depois de uma resposta do agente, uma confirmação clara do cliente (`cliente_confirmou`) fecha o caso em qualquer assunto, sem a IA. Mensagem nova reabre. Reação adversa, dúvida de saúde e cobrança não reconhecida nunca fecham assim: só uma pessoa encerra (`SO_PESSOA_FECHA`). Se havia ação esperando aprovação, a pessoa recebe um aviso (`conferir_acao`).
+- As voltas são a prioridade pelo custo. O status "resolvido" não mostra se o problema acabou: houve volta depois de 28,8% dos resolvidos (432 de 1.500) e de 29,0% dos pendentes (183 de 632). Não dizer que marcar "resolvido" causa a volta.
+- Respondido não é resolvido. Na Fila, "Respondidos pelo agente" tem rastreio no prazo, dúvida que a ficha responde e elogio. Atraso, cobrança em dobro e rastreio de pedido com prazo vencido ficam em "Em andamento", mesmo que a conversa tenha outro assunto já respondido. "Resolvido" é só com a confirmação do cliente. A regra está em `onde_fica`, em `site/fila.py`.
+- Proposta para a operação: encerrar o respondido depois de 7 dias sem volta, porque 94,7% das voltas (637 de 673) aconteceram até lá, contando da abertura do contato anterior. Os dados são sintéticos, o prazo precisa ser testado e não corre na demonstração.
 - O site se chama "Primeiro Contato", com a frase "Inteligência para resolver na primeira vez". Todas as telas usam `site/publico/primeiro-contato.css`: azul-marinho, fundo claro e laranja só no mais importante. Sem logo, imagens ou textos do Gogroup, e com o aviso de que não é site oficial. Maiúsculas só no nome do projeto: "primeiro contato", em minúsculas, é o termo das contas do `PLANO.md`.
 - Cada conversa ao vivo é um caso, guardado só no navegador do visitante (`site/publico/casos.js`, os 5 últimos, por até 24 horas depois da última mensagem). Por isso a memória assinada também vale 24 horas. "Continuar como cliente", na Fila, reabre a conversa. Os casos que não precisam de uma pessoa e os resolvidos mostram "O que o agente fez", com os passos já guardados e o desenho de `site/publico/passos.js`, o mesmo da tela Agente. O servidor não guarda nada, e não há rascunho ao vivo, para não gastar a cota.
 - Na Fila, aprovar a ação e enviar a mensagem são decisões separadas: uma nunca decide a outra.

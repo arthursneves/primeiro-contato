@@ -5,11 +5,14 @@ const CHAVE_ANTIGA = "primeiro-contato:caso-ao-vivo";  // guardava um caso só, 
 const MAXIMO_DE_CASOS = 5;
 const CASO_VALE_POR = 24 * 60 * 60 * 1000;  // 24 horas, igual à memória assinada pelo servidor
 const SELO_AO_VIVO = "Ao vivo, só neste navegador";
+const SELO_RESPONDIDO = "✓ Respondido";  // responder não é resolver
+const SELO_ANDAMENTO = "Em andamento";
 const SELO_RESOLVIDO = "✓ Resolvido: o cliente confirmou";
 
 // Texto estragado, formato antigo ou caso vencido: fica de fora, sem dar erro.
 function casoValido(c) {
   return Boolean(c) && typeof c.id === "string" && typeof c.conversa === "string" && typeof c.lugar === "string"
+    && c.lugar !== "sozinho"  // nome antigo, de antes de separar "Respondidos" e "Em andamento"
     && Date.now() - c.guardado_em < CASO_VALE_POR
     && Boolean(c.ficha) && Array.isArray(c.ficha.mensagens)
     && Array.isArray(c.turnos) && c.turnos.length > 0
